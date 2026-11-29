@@ -8,3 +8,11 @@ dependencies {
     implementation "io.github.berstanio:gdx-svmhelper-annotations:$graalHelperVersion"
   }
 }
+
+tasks.register('verifyMechanics', JavaExec) {
+  dependsOn 'compileTestJava'
+  group = 'verification'
+  description = 'Runs automated behavioral verification for KLIWAN mechanics.'
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass.set('com.groupd.frontend.GameVerificationRunner')
+}

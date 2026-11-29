@@ -1,0 +1,320 @@
+package com.groupd.frontend.screen.ui;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.groupd.frontend.config.GameConfig;
+import com.groupd.frontend.core.AssetLoader;
+import com.groupd.frontend.core.GameManager;
+import com.groupd.frontend.entity.enemy.ButoIjoBoss;
+import com.groupd.frontend.entity.player.Player;
+import com.groupd.frontend.entity.player.Weapon;
+import com.groupd.frontend.observer.GameEvent;
+import com.groupd.frontend.observer.GameObserver;
+
+import java.util.Locale;
+
+/**
+ * Renders the gameplay HUD (Player HP, 15-bullet magazine, 0.5s reload progress,
+ * Stage/Score counters, crosshair, and damage vignette).
+ * Observes GameEventBus for instant visual feedback.
+ */
+public class HudRenderer implements GameObserver {
+    private final GlyphLayout layout;
+    private float damageFlashTimer;
+    private float muzzleFlashTimer;
+    private float toastTimer;
+    private String toastMessage;
+
+    public HudRenderer() {
+        this.layout = new GlyphLayout();
+        this.damageFlashTimer = 0f;
+        this.muzzleFlashTimer = 0f;
+        this.toastTimer = 0f;
+        this.toastMessage = "";
+    }
+
+    @Override
+    public void onGameEvent(GameEvent event, Object payload) {
+        if (event == GameEvent.PLAYER_DAMAGED || event == GameEvent.ENEMY_HIT_PLAYER) {
+            damageFlashTimer = 0.35f;
+        } else if (event == GameEvent.PLAYER_SHOT) {
+            muzzleFlashTimer = 0.08f;
+        } else if (event == GameEvent.RELOAD_BLOCKED_FULL) {
+            int maxAmmo = payload instanceof Integer ? ((Integer) payload).intValue() : GameConfig.WEAPON_MAX_AMMO;
+            showToast("MAGAZINE FULL (" + maxAmmo + "/" + maxAmmo + ")", 1.0f);
+        } else if (event == GameEvent.RELOAD_STARTED) {
+            showToast("RELOADING...", GameConfig.WEAPON_RELOAD_COOLDOWN);
+        } else if (event == GameEvent.WEAPON_DROPPED) {
+            showToast("POWER WEAPON DROPPED! SHOOT IT!", 1.8f);
+        } else if (event == GameEvent.WEAPON_PICKUP_COLLECTED) {
+            showToast("SACRED REVOLVER ACTIVE! (8 ROUNDS | 2 DMG | 5.0s)", 2.2f);
+        } else if (event == GameEvent.WEAPON_EXPIRED) {
+            showToast("RETURNED TO ORIGINAL WEAPON", 1.5f);
+        } else if (event == GameEvent.BOSS_PHASE_CHANGED && payload instanceof ButoIjoBoss) {
+            ButoIjoBoss boss = (ButoIjoBoss) payload;
+            showToast(String.format(Locale.US, "BUTO IJO ENRAGED! PHASE %d/3 (%.0fs STRIKE)",
+                    boss.getCurrentPhase(), boss.getMaxHitTimer()), 2.6f);
+        }
+    }
+
+    public void showToast(String message, float duration) {
+        this.toastMessage = message;
+        this.toastTimer = duration;
+    }
+
+    public void update(float delta) {
+        if (damageFlashTimer > 0f) {
+            damageFlashTimer = Math.max(0f, damageFlashTimer - delta);
+        }
+        if (muzzleFlashTimer > 0f) {
+            muzzleFlashTimer = Math.max(0f, muzzleFlashTimer - delta);
+        }
+        if (toastTimer > 0f) {
+            toastTimer = Math.max(0f, toastTimer - delta);
+        }
+    }
+
+    public void render(
+            SpriteBatch batch,
+            Player player,
+            ButoIjoBoss activeBoss,
+            int stageNumber,
+            String stageTitle,
+            int remainingEnemies,
+            float mouseWorldX,
+            float mouseWorldY,
+            boolean showCrosshair) {
+        AssetLoader assets = AssetLoader.getInstance();
+        Texture pixel = assets.getWhitePixel();
+        BitmapFont body = assets.getBodyFont();
+        BitmapFont small = assets.getSmallFont();
+
+        // 1. Red damage flash vignette when enemy hits player
+        if (damageFlashTimer > 0f) {
+            float alpha = (damageFlashTimer / 0.35f) * 0.42f;
+            batch.setColor(0.95f, 0.08f, 0.08f, alpha);
+            batch.draw(pixel, 0f, 0f, GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT);
+            batch.setColor(Color.WHITE);
+        }
+
+        // 2. Top HUD bar (y: 664 .. 720)
+        batch.setColor(0.04f, 0.05f, 0.09f, 0.85f);
+        batch.draw(pixel, 0f, 664f, GameConfig.WORLD_WIDTH, 56f);
+        batch.setColor(0.32f, 0.36f, 0.48f, 0.7f);
+        batch.draw(pixel, 0f, 663f, GameConfig.WORLD_WIDTH, 2f);
+        batch.setColor(Color.WHITE);
+
+        // Top-Left: Stage title
+        body.setColor(0.95f, 0.86f, 0.55f, 1f);
+        body.draw(batch, stageTitle, 20f, 703f);
+
+        // Top-Center: Remaining enemies & Score
+        String centerInfo = "GHOSTS LEFT: " + remainingEnemies + "   |   SCORE: "
+                + GameManager.getInstance().getScore();
+        body.setColor(0.92f, 0.96f, 1f, 1f);
+        layout.setText(body, centerInfo);
+        body.draw(batch, centerInfo, (GameConfig.WORLD_WIDTH - layout.width) * 0.5f + 40f, 703f);
+
+        // Top-Right: Player HP Bar
+        float hpBarW = 210f;
+        float hpBarH = 22f;
+        float hpBarX = GameConfig.WORLD_WIDTH - hpBarW - 24f;
+        float hpBarY = 681f;
+
+        batch.draw(assets.getHeartTex(), hpBarX - 36f, hpBarY - 3f, 28f, 28f);
+
+        batch.setColor(0.18f, 0.07f, 0.09f, 0.95f);
+        batch.draw(pixel, hpBarX, hpBarY, hpBarW, hpBarH);
+
+        float hpRatio = player.getHpRatio();
+        Color hpColor = hpRatio > 0.5f
+                ? new Color(0.22f, 0.82f, 0.38f, 1f)
+                : (hpRatio > 0.25f ? new Color(0.95f, 0.68f, 0.15f, 1f) : new Color(0.92f, 0.18f, 0.20f, 1f));
+        batch.setColor(hpColor);
+        batch.draw(pixel, hpBarX + 2f, hpBarY + 2f, (hpBarW - 4f) * hpRatio, hpBarH - 4f);
+        batch.setColor(Color.WHITE);
+
+        String hpText = "HP " + player.getCurrentHp() + " / " + player.getMaxHp();
+        small.setColor(Color.WHITE);
+        layout.setText(small, hpText);
+        small.draw(batch, hpText, hpBarX + (hpBarW - layout.width) * 0.5f, hpBarY + 17f);
+
+        // 2a. Final Boss (Buto Ijo) 3-Phase Health & Strike Timer Bar
+        boolean hasBoss = activeBoss != null && !activeBoss.isDead();
+        if (hasBoss) {
+            float bossPanelW = 580f;
+            float bossPanelH = 56f;
+            float bossPanelX = (GameConfig.WORLD_WIDTH - bossPanelW) * 0.5f;
+            float bossPanelY = 602f;
+
+            batch.setColor(0.05f, 0.11f, 0.07f, 0.88f);
+            batch.draw(pixel, bossPanelX, bossPanelY, bossPanelW, bossPanelH);
+            batch.setColor(0.28f, 0.84f, 0.38f, 0.85f);
+            batch.draw(pixel, bossPanelX, bossPanelY, bossPanelW, 2f);
+            batch.draw(pixel, bossPanelX, bossPanelY + bossPanelH - 2f, bossPanelW, 2f);
+            batch.draw(pixel, bossPanelX, bossPanelY, 2f, bossPanelH);
+            batch.draw(pixel, bossPanelX + bossPanelW - 2f, bossPanelY, 2f, bossPanelH);
+            batch.setColor(Color.WHITE);
+
+            String bossHeader = String.format(
+                    Locale.US,
+                    "BUTO IJO   |   PHASE %d / %d   |   PHASE HP: %d / %d   |   STRIKE IN %.1fs",
+                    activeBoss.getCurrentPhase(),
+                    activeBoss.getTotalPhases(),
+                    activeBoss.getCurrentPhaseHp(),
+                    activeBoss.getPhaseMaxHp(),
+                    activeBoss.getCurrentHitTimer());
+            small.setColor(activeBoss.getCurrentHitTimer() <= 2.5f
+                    ? new Color(1f, 0.35f, 0.25f, 1f)
+                    : new Color(0.76f, 0.98f, 0.72f, 1f));
+            layout.setText(small, bossHeader);
+            small.draw(batch, bossHeader, bossPanelX + (bossPanelW - layout.width) * 0.5f, bossPanelY + 49f);
+
+            // 3 distinct 50-HP phase segments (Phase 1, Phase 2, Phase 3)
+            float gap = 8f;
+            float segTotalW = bossPanelW - 28f;
+            float segW = (segTotalW - gap * 2f) / 3f;
+            float segH = 16f;
+            float segStartX = bossPanelX + 14f;
+            float segY = bossPanelY + 10f;
+
+            for (int phaseIdx = 1; phaseIdx <= activeBoss.getTotalPhases(); phaseIdx++) {
+                float sx = segStartX + (phaseIdx - 1) * (segW + gap);
+                batch.setColor(0.12f, 0.14f, 0.14f, 0.95f);
+                batch.draw(pixel, sx, segY, segW, segH);
+
+                float fillRatio;
+                if (phaseIdx < activeBoss.getCurrentPhase()) {
+                    fillRatio = 0f; // Phase already shattered
+                } else if (phaseIdx == activeBoss.getCurrentPhase()) {
+                    fillRatio = (float) activeBoss.getCurrentPhaseHp() / (float) activeBoss.getPhaseMaxHp();
+                } else {
+                    fillRatio = 1f; // Upcoming phase still full (50 HP)
+                }
+
+                if (fillRatio > 0f) {
+                    if (phaseIdx == 1) {
+                        batch.setColor(0.20f, 0.82f, 0.36f, 1f);
+                    } else if (phaseIdx == 2) {
+                        batch.setColor(0.96f, 0.60f, 0.16f, 1f);
+                    } else {
+                        batch.setColor(0.92f, 0.20f, 0.22f, 1f);
+                    }
+                    batch.draw(pixel, sx + 2f, segY + 2f, (segW - 4f) * fillRatio, segH - 4f);
+                }
+            }
+            batch.setColor(Color.WHITE);
+        }
+
+        // 2b. Active Temporary Power Weapon Countdown Bar (5.0s -> 0.0s)
+        if (player.isSpecialWeaponActive()) {
+            float pBarW = 360f;
+            float pBarH = 26f;
+            float pBarX = (GameConfig.WORLD_WIDTH - pBarW) * 0.5f;
+            float pBarY = hasBoss ? 570f : 630f;
+
+            batch.setColor(0.14f, 0.05f, 0.22f, 0.90f);
+            batch.draw(pixel, pBarX, pBarY, pBarW, pBarH);
+            batch.setColor(1.0f, 0.78f, 0.18f, 0.95f);
+            batch.draw(pixel, pBarX + 2f, pBarY + 2f,
+                    (pBarW - 4f) * player.getSpecialWeaponTimeProgress(), pBarH - 4f);
+            batch.setColor(Color.WHITE);
+
+            String specialTxt = String.format(
+                    Locale.US,
+                    "%s (2 DMG)  %.1fs",
+                    player.getWeapon().getWeaponName().toUpperCase(Locale.US),
+                    player.getSpecialWeaponTimeRemaining());
+            small.setColor(Color.WHITE);
+            layout.setText(small, specialTxt);
+            small.draw(batch, specialTxt, pBarX + (pBarW - layout.width) * 0.5f, pBarY + 19f);
+        }
+
+        // 3. Bottom HUD bar (y: 0 .. 48)
+        batch.setColor(0.04f, 0.05f, 0.09f, 0.88f);
+        batch.draw(pixel, 0f, 0f, GameConfig.WORLD_WIDTH, 48f);
+        batch.setColor(0.32f, 0.36f, 0.48f, 0.7f);
+        batch.draw(pixel, 0f, 47f, GameConfig.WORLD_WIDTH, 2f);
+        batch.setColor(Color.WHITE);
+
+        // Bottom-Left: Controls & Zone Legend
+        small.setColor(0.76f, 0.80f, 0.88f, 1f);
+        String controlsLegend = String.format(
+                Locale.US,
+                "[LMB] Shoot   |   [R] Reload (%.1fs)   |   [ESC] Main Menu   |   AIR ZONE (Top) / GROUND ZONE (Bottom)",
+                GameConfig.WEAPON_RELOAD_COOLDOWN);
+        small.draw(batch, controlsLegend, 20f, 30f);
+
+        // Bottom-Right: Dynamic Bullet Magazine + Reload Bar (right-aligned so bullets never overlap counter)
+        Weapon weapon = player.getWeapon();
+        Texture loadedBulletTex = weapon.isSpecialWeapon() ? assets.getSpecialBulletFullTex() : assets.getBulletFullTex();
+        float bulletSpacing = weapon.isSpecialWeapon() ? 18f : 15f;
+        float bulletWidth = weapon.isSpecialWeapon() ? 15f : 12f;
+        float magazinePixelWidth = Math.max(0, weapon.getMaxAmmo() - 1) * bulletSpacing + bulletWidth;
+        float bulletsStartX = (GameConfig.WORLD_WIDTH - 134f) - magazinePixelWidth;
+        for (int i = 0; i < weapon.getMaxAmmo(); i++) {
+            Texture bTex = i < weapon.getCurrentAmmo() ? loadedBulletTex : assets.getBulletEmptyTex();
+            batch.draw(bTex, bulletsStartX + i * bulletSpacing, 10f, bulletWidth, 28f);
+        }
+
+        if (weapon.isReloading()) {
+            float barX = GameConfig.WORLD_WIDTH - 118f;
+            float barY = 13f;
+            float barW = 98f;
+            float barH = 20f;
+            batch.setColor(0.20f, 0.16f, 0.08f, 0.95f);
+            batch.draw(pixel, barX, barY, barW, barH);
+            batch.setColor(0.98f, 0.76f, 0.18f, 1f);
+            batch.draw(pixel, barX + 2f, barY + 2f, (barW - 4f) * weapon.getReloadProgress(), barH - 4f);
+            batch.setColor(Color.WHITE);
+
+            String reloadTxt = String.format(Locale.US, "%.1fs", weapon.getReloadTimeRemaining());
+            small.setColor(Color.WHITE);
+            layout.setText(small, reloadTxt);
+            small.draw(batch, reloadTxt, barX + (barW - layout.width) * 0.5f, barY + 15f);
+        } else {
+            String ammoTxt = weapon.getCurrentAmmo() + " / " + weapon.getMaxAmmo();
+            body.setColor(
+                    weapon.getCurrentAmmo() <= 3 ? new Color(1f, 0.45f, 0.25f, 1f) : new Color(1f, 0.88f, 0.45f, 1f));
+            body.draw(batch, ammoTxt, GameConfig.WORLD_WIDTH - 110f, 33f);
+        }
+
+        // 4. Toast notification (e.g., MAGAZINE FULL or RELOADING)
+        if (toastTimer > 0f && toastMessage != null && !toastMessage.isEmpty()) {
+            body.setColor(1f, 0.88f, 0.35f, Math.min(1f, toastTimer * 2f));
+            layout.setText(body, toastMessage);
+            body.draw(batch, toastMessage, (GameConfig.WORLD_WIDTH - layout.width) * 0.5f, 92f);
+            body.setColor(Color.WHITE);
+        }
+
+        // 5. Crosshair & inline reload indicator
+        if (showCrosshair) {
+            float recoilBoost = muzzleFlashTimer > 0f ? 10f : 0f;
+            float size = 44f + recoilBoost;
+            if (weapon.isReloading()) {
+                batch.setColor(1f, 0.78f, 0.2f, 0.85f);
+            } else if (weapon.isSpecialWeapon()) {
+                batch.setColor(1f, 0.90f, 0.30f, 1f);
+            } else {
+                batch.setColor(Color.WHITE);
+            }
+            batch.draw(assets.getCrosshairTex(), mouseWorldX - size * 0.5f, mouseWorldY - size * 0.5f, size, size);
+            batch.setColor(Color.WHITE);
+
+            if (weapon.isReloading()) {
+                float rBarW = 58f;
+                float rBarH = 7f;
+                float rBarX = mouseWorldX - rBarW * 0.5f;
+                float rBarY = mouseWorldY - 34f;
+                batch.setColor(0.05f, 0.05f, 0.08f, 0.85f);
+                batch.draw(pixel, rBarX - 1f, rBarY - 1f, rBarW + 2f, rBarH + 2f);
+                batch.setColor(1f, 0.78f, 0.18f, 1f);
+                batch.draw(pixel, rBarX, rBarY, rBarW * weapon.getReloadProgress(), rBarH);
+                batch.setColor(Color.WHITE);
+            }
+        }
+    }
+}

@@ -1,34 +1,56 @@
 package com.groupd.frontend;
 
-import com.badlogic.gdx.ApplicationAdapter;
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.utils.ScreenUtils;
+import com.groupd.frontend.core.AssetLoader;
+import com.groupd.frontend.network.ScoreBackendClient;
+import com.groupd.frontend.observer.GameEventBus;
+import com.groupd.frontend.screen.MainMenuScreen;
 
-/** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
-public class Main extends ApplicationAdapter {
+/**
+ * Main LibGDX Application entry point for KLIWAN (Group D OOP Final Project).
+ * Manages shared SpriteBatch, AssetLoader lifecycle, and Screen transitions.
+ */
+public class Main extends Game {
     private SpriteBatch batch;
-    private Texture image;
+    private ScoreBackendClient backendClient;
 
     @Override
     public void create() {
-        batch = new SpriteBatch();
-        image = new Texture("libgdx.png");
+        this.batch = new SpriteBatch();
+        this.backendClient = new ScoreBackendClient();
+        AssetLoader.getInstance().load();
+        setScreen(new MainMenuScreen(this));
     }
 
     @Override
-    public void render() {
-        ScreenUtils.clear(0.15f, 0.15f, 0.2f, 1f);
-        batch.begin();
-        batch.draw(image, 140, 210);
-        batch.end();
+    public void setScreen(Screen screen) {
+        Screen previous = getScreen();
+        super.setScreen(screen);
+        if (previous != null && previous != screen) {
+            previous.dispose();
+        }
+    }
+
+    public SpriteBatch getBatch() {
+        return batch;
+    }
+
+    public ScoreBackendClient getBackendClient() {
+        return backendClient;
     }
 
     @Override
     public void dispose() {
-        batch.dispose();
-        image.dispose();
+        super.dispose();
+        if (getScreen() != null) {
+            getScreen().dispose();
+        }
+        GameEventBus.getInstance().clearObservers();
+        AssetLoader.getInstance().dispose();
+        if (batch != null) {
+            batch.dispose();
+        }
     }
 }
