@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Cursor;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -52,10 +53,17 @@ import java.util.Random;
 public class GameplayScreen extends ScreenAdapter implements GameObserver, ShootCommand.ShotResolver {
 
     private enum ScreenState {
+        STAGE_INTRO,
         PLAYING,
         STAGE_CLEAR,
         GAME_OVER
     }
+
+    private static final float INTRO_LEVEL_DURATION = 1.5f;
+    private static final float INTRO_WARNING_DURATION = 1.5f;
+    private static final float INTRO_COUNTDOWN_DURATION = 3.0f;
+    private static final float INTRO_TOTAL_DURATION =
+            INTRO_LEVEL_DURATION + INTRO_WARNING_DURATION + INTRO_COUNTDOWN_DURATION;
 
     private static class SparkParticle {
         float x;
@@ -93,13 +101,14 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
 
     private float spawnTimer;
     private float stageClearTimer;
-    private float stageBannerTimer;
+    private float introElapsed;
     private float screenShakeTimer;
+    private boolean systemCursorHidden;
 
     private static final Comparator<Enemy> RENDER_DEPTH_COMPARATOR = new Comparator<Enemy>() {
         @Override
         public int compare(Enemy a, Enemy b) {
-            return Float.compare(a.getApproachScale(), b.getApproachScale());
+            return Float.compare(a.getApproachProgress(), b.getApproachProgress());
         }
     };
 
@@ -130,7 +139,7 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
     private void loadStage(int stage) {
         this.stageNumber = Math.max(GameConfig.MIN_STAGE, Math.min(GameConfig.MAX_STAGE, stage));
         this.stageDef = stageWaveGenerator.createStage(this.stageNumber);
-        this.screenState = ScreenState.PLAYING;
+        this.screenState = ScreenState.STAGE_INTRO;
 
         // Auto-save current stage progression immediately upon starting/entering the
         // stage
@@ -144,16 +153,10 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
         this.pendingSpawns.addAll(stageDef.getEnemyQueue());
         this.particles.clear();
 
-        this.spawnTimer = 0.25f;
+        this.spawnTimer = stageDef.getSpawnIntervalSeconds();
         this.stageClearTimer = 0f;
-        this.stageBannerTimer = 2.4f;
+        this.introElapsed = 0f;
         this.screenShakeTimer = 0f;
-
-        // Spawn initial pair immediately so action begins right away
-        spawnNextEnemy();
-        spawnNextEnemy();
-
-        GameEventBus.getInstance().publish(GameEvent.STAGE_STARTED, this.stageNumber);
     }
 
     @Override
@@ -161,6 +164,7 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
         GameEventBus bus = GameEventBus.getInstance();
         bus.subscribe(this);
         bus.subscribe(hudRenderer);
+        setSystemCursorHidden(screenState == ScreenState.PLAYING);
     }
 
     @Override
@@ -168,6 +172,7 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
         GameEventBus bus = GameEventBus.getInstance();
         bus.unsubscribe(this);
         bus.unsubscribe(hudRenderer);
+        setSystemCursorHidden(false);
     }
 
     @Override
@@ -220,15 +225,15 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
             }
         }
 
-        // 2. Prioritize the enemy closest to the player (largest approach scale) if
+        // 2. Prioritize the enemy closest to attacking (largest approach progress) if
         // overlapping
         Enemy closestHit = null;
-        float largestScale = -1f;
+        float largestProgress = -1f;
 
         for (Enemy enemy : activeEnemies) {
             if (!enemy.isDead() && enemy.containsPoint(worldX, worldY)) {
-                if (enemy.getApproachScale() > largestScale) {
-                    largestScale = enemy.getApproachScale();
+                if (enemy.getApproachProgress() > largestProgress) {
+                    largestProgress = enemy.getApproachProgress();
                     closestHit = enemy;
                 }
             }
@@ -270,18 +275,46 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
         viewport.unproject(mouseWorld);
 
         updateLogic(dt);
+        setSystemCursorHidden(screenState == ScreenState.PLAYING);
         renderWorld();
+    }
+
+    private void setSystemCursorHidden(boolean hide) {
+        if (systemCursorHidden == hide) {
+            return;
+        }
+        systemCursorHidden = hide;
+        if (hide) {
+            Cursor blankCursor = AssetLoader.getInstance().getBlankCursor();
+            if (blankCursor != null) {
+                Gdx.graphics.setCursor(blankCursor);
+            }
+        } else {
+            Gdx.graphics.setSystemCursor(Cursor.SystemCursor.Arrow);
+        }
     }
 
     private void updateLogic(float dt) {
         hudRenderer.update(dt);
         updateParticles(dt);
 
-        if (stageBannerTimer > 0f) {
-            stageBannerTimer = Math.max(0f, stageBannerTimer - dt);
-        }
         if (screenShakeTimer > 0f) {
             screenShakeTimer = Math.max(0f, screenShakeTimer - dt);
+        }
+
+        if (screenState == ScreenState.STAGE_INTRO) {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+                game.setScreen(new MainMenuScreen(game));
+                return;
+            }
+            introElapsed += dt;
+            if (introElapsed >= INTRO_TOTAL_DURATION) {
+                screenState = ScreenState.PLAYING;
+                spawnNextEnemy();
+                spawnTimer = stageDef.getSpawnIntervalSeconds();
+                GameEventBus.getInstance().publish(GameEvent.STAGE_STARTED, this.stageNumber);
+            }
+            return;
         }
 
         if (screenState == ScreenState.GAME_OVER) {
@@ -362,8 +395,8 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
 
         // Spawn queued enemies respecting maxConcurrent & spawnInterval
         if (!pendingSpawns.isEmpty() && activeEnemies.size() < stageDef.getMaxConcurrentEnemies()) {
-            if (activeEnemies.isEmpty() && spawnTimer > 0.35f) {
-                spawnTimer = 0.35f;
+            if (activeEnemies.isEmpty() && spawnTimer > 0.65f) {
+                spawnTimer = 0.65f;
             }
             spawnTimer -= dt;
             if (spawnTimer <= 0f) {
@@ -459,24 +492,9 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
                 mouseWorld.y,
                 screenState == ScreenState.PLAYING);
 
-        // 5. Stage intro banner (positioned cleanly below Boss HUD & Power Weapon bars)
-        if (stageBannerTimer > 0f && screenState == ScreenState.PLAYING) {
-            float alpha = Math.min(1f, stageBannerTimer);
-            batch.setColor(0.04f, 0.05f, 0.09f, 0.76f * alpha);
-            batch.draw(pixel, 290f, 466f, 700f, 94f);
-            batch.setColor(Color.WHITE);
-
-            BitmapFont heading = assets.getHeadingFont();
-            BitmapFont body = assets.getBodyFont();
-            heading.setColor(0.98f, 0.86f, 0.42f, alpha);
-            layout.setText(heading, stageDef.getTitle());
-            heading.draw(batch, stageDef.getTitle(), (GameConfig.WORLD_WIDTH - layout.width) * 0.5f, 540f);
-
-            body.setColor(0.85f, 0.92f, 0.96f, alpha);
-            layout.setText(body, stageDef.getSubtitle());
-            body.draw(batch, stageDef.getSubtitle(), (GameConfig.WORLD_WIDTH - layout.width) * 0.5f, 496f);
-            heading.setColor(Color.WHITE);
-            body.setColor(Color.WHITE);
+        // 5. Pre-level intro sequence ("LEVEL X" -> "THE GHOSTS ARE COMING" -> 3..2..1)
+        if (screenState == ScreenState.STAGE_INTRO) {
+            renderStageIntroBanner(batch, pixel, assets);
         }
 
         // 6. Stage Clear Banner
@@ -508,6 +526,48 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
         }
 
         batch.end();
+    }
+
+    private void renderStageIntroBanner(SpriteBatch batch, Texture pixel, AssetLoader assets) {
+        batch.setColor(0.03f, 0.04f, 0.08f, 0.78f);
+        batch.draw(pixel, 0f, 285f, GameConfig.WORLD_WIDTH, 150f);
+        batch.setColor(0.32f, 0.36f, 0.48f, 0.75f);
+        batch.draw(pixel, 0f, 285f, GameConfig.WORLD_WIDTH, 2f);
+        batch.draw(pixel, 0f, 433f, GameConfig.WORLD_WIDTH, 2f);
+        batch.setColor(Color.WHITE);
+
+        BitmapFont titleFont = assets.getTitleFont();
+        BitmapFont bodyFont = assets.getBodyFont();
+
+        String mainText;
+        String subText;
+        if (introElapsed < INTRO_LEVEL_DURATION) {
+            mainText = "LEVEL " + stageNumber;
+            subText = stageDef.getTitle();
+            titleFont.setColor(0.98f, 0.86f, 0.42f, 1f);
+        } else if (introElapsed < INTRO_LEVEL_DURATION + INTRO_WARNING_DURATION) {
+            mainText = "THE GHOSTS ARE COMING";
+            subText = stageDef.getSubtitle();
+            titleFont.setColor(1.0f, 0.34f, 0.30f, 1f);
+        } else {
+            float countdownElapsed = introElapsed - (INTRO_LEVEL_DURATION + INTRO_WARNING_DURATION);
+            int remainingCount = Math.max(1, 3 - (int) countdownElapsed);
+            mainText = String.valueOf(remainingCount);
+            subText = "GET READY!";
+            titleFont.setColor(remainingCount == 1
+                    ? new Color(1.0f, 0.34f, 0.30f, 1f)
+                    : new Color(0.98f, 0.88f, 0.36f, 1f));
+        }
+
+        layout.setText(titleFont, mainText);
+        titleFont.draw(batch, mainText, (GameConfig.WORLD_WIDTH - layout.width) * 0.5f, 405f);
+
+        bodyFont.setColor(0.88f, 0.93f, 0.98f, 1f);
+        layout.setText(bodyFont, subText);
+        bodyFont.draw(batch, subText, (GameConfig.WORLD_WIDTH - layout.width) * 0.5f, 332f);
+
+        titleFont.setColor(Color.WHITE);
+        bodyFont.setColor(Color.WHITE);
     }
 
     private ButoIjoBoss findActiveBoss() {

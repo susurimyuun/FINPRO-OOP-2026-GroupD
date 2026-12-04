@@ -4,6 +4,7 @@ import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.groupd.frontend.core.AssetLoader;
+import com.groupd.frontend.core.AudioManager;
 import com.groupd.frontend.network.ScoreBackendClient;
 import com.groupd.frontend.observer.GameEventBus;
 import com.groupd.frontend.screen.MainMenuScreen;
@@ -15,12 +16,15 @@ import com.groupd.frontend.screen.MainMenuScreen;
 public class Main extends Game {
     private SpriteBatch batch;
     private ScoreBackendClient backendClient;
+    private AudioManager audioManager;
 
     @Override
     public void create() {
         this.batch = new SpriteBatch();
         this.backendClient = new ScoreBackendClient();
         AssetLoader.getInstance().load();
+        this.audioManager = new AudioManager();
+        GameEventBus.getInstance().subscribe(this.audioManager);
         setScreen(new MainMenuScreen(this));
     }
 

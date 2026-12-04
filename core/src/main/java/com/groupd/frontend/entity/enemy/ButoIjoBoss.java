@@ -11,9 +11,9 @@ import com.groupd.frontend.observer.GameEventBus;
 /**
  * Final Boss (Stage 4): Buto Ijo — Indonesian Folklore Emerald Giant.
  * - 3 Phases, each with 50 HP (150 total HP):
- *     Phase 1: 50 HP, attacks player every 15.0 seconds
- *     Phase 2: 50 HP, attacks player every 10.0 seconds
- *     Phase 3: 50 HP, attacks player every  8.0 seconds
+ *     Phase 1: 50 HP, attacks player every 12.5 seconds
+ *     Phase 2: 50 HP, attacks player every  8.5 seconds
+ *     Phase 3: 50 HP, attacks player every  6.5 seconds
  * - Balanced so players never get stuck:
  *     - Fair attack damage (20 HP per hit -> player survives 4 hits)
  *     - Phase transitions stagger Buto Ijo and reset the hit timer to the new phase timer
@@ -47,16 +47,6 @@ public class ButoIjoBoss extends GroundEnemy {
     @Override
     public String getDisplayName() {
         return "BUTO IJO (Phase " + currentPhase + "/" + GameConfig.BOSS_PHASES + ")";
-    }
-
-    @Override
-    protected float getMinScale() {
-        return GameConfig.BOSS_MIN_SCALE;
-    }
-
-    @Override
-    protected float getMaxScale() {
-        return GameConfig.BOSS_MAX_SCALE;
     }
 
     @Override

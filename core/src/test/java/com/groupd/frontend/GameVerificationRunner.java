@@ -106,16 +106,16 @@ public class GameVerificationRunner {
 
         // Verify HP & Hit Timers
         assertEquals(3, fNorm.getMaxHp(), "FlyingNormal HP");
-        assertFloatEquals(3.0f, fNorm.getMaxHitTimer(), 0.001f, "FlyingNormal HitTimer");
+        assertFloatEquals(2.5f, fNorm.getMaxHitTimer(), 0.001f, "FlyingNormal HitTimer");
 
         assertEquals(3, fFast.getMaxHp(), "FlyingGlassCannon HP");
-        assertFloatEquals(2.0f, fFast.getMaxHitTimer(), 0.001f, "FlyingGlassCannon HitTimer");
+        assertFloatEquals(1.7f, fFast.getMaxHitTimer(), 0.001f, "FlyingGlassCannon HitTimer");
 
         assertEquals(4, gNorm.getMaxHp(), "GroundNormal HP");
-        assertFloatEquals(3.0f, gNorm.getMaxHitTimer(), 0.001f, "GroundNormal HitTimer");
+        assertFloatEquals(2.5f, gNorm.getMaxHitTimer(), 0.001f, "GroundNormal HitTimer");
 
         assertEquals(6, gTank.getMaxHp(), "GroundTank HP");
-        assertFloatEquals(5.0f, gTank.getMaxHitTimer(), 0.001f, "GroundTank HitTimer");
+        assertFloatEquals(4.2f, gTank.getMaxHitTimer(), 0.001f, "GroundTank HitTimer");
 
         // Verify Speed Ratios
         assertFloatEquals(1.5f * fNorm.getEffectiveSpeed(), fFast.getEffectiveSpeed(), 0.01f,
@@ -215,23 +215,23 @@ public class GameVerificationRunner {
         float scaleStart = tank.getApproachScale();
         tank.update(1.5f, player);
         float scaleMid = tank.getApproachScale();
-        tank.update(2.5f, player);
+        tank.update(2.0f, player);
         float scaleNearHit = tank.getApproachScale();
 
-        assertTrue(scaleStart < scaleMid && scaleMid < scaleNearHit,
-                "Enemy scale must grow as hitTimer approaches 0: " + scaleStart + " -> " + scaleMid + " -> "
-                        + scaleNearHit);
+        assertFloatEquals(1.0f, scaleStart, 0.001f, "Enemy scale must remain consistent (1.0f)");
+        assertFloatEquals(1.0f, scaleMid, 0.001f, "Enemy scale must remain consistent mid-approach");
+        assertFloatEquals(1.0f, scaleNearHit, 0.001f, "Enemy scale must remain consistent near hit");
         assertEquals(30, player.getCurrentHp(), "Player should not take damage before hitTimer reaches 0");
 
-        // Advance remaining 1.05s to reach hitTimer <= 0 (total 5.05s)
-        tank.update(1.05f, player);
+        // Advance remaining 0.75s to reach hitTimer <= 0 (total 4.25s >= 4.2s)
+        tank.update(0.75f, player);
         assertEquals(0, player.getCurrentHp(), "Ground Tank attack (30 dmg) should reduce 30 HP player to 0");
         assertTrue(player.isDead(), "Player must be dead (Game Over) at 0 HP");
         assertTrue(receivedEvents.contains(GameEvent.ENEMY_HIT_PLAYER), "ENEMY_HIT_PLAYER event must fire");
         assertTrue(receivedEvents.contains(GameEvent.PLAYER_DIED), "PLAYER_DIED event must fire");
 
         GameEventBus.getInstance().clearObservers();
-        System.out.println("[PASS] 3. Hit-timer approach scaling & Hit Player -> Game Over verified.");
+        System.out.println("[PASS] 3. Consistent enemy sizing & Hit Player -> Game Over verified.");
     }
 
     private static void testWeaponMagazineAndReloadRules() {
@@ -490,16 +490,16 @@ public class GameVerificationRunner {
         assertTrue(created instanceof ButoIjoBoss, "EnemyFactory must create ButoIjoBoss");
         ButoIjoBoss boss = (ButoIjoBoss) created;
 
-        // 2. Verify 3 phases x 50 HP = 150 HP total, Phase 1 = 15s strike timer
+        // 2. Verify 3 phases x 50 HP = 150 HP total, Phase 1 = 12.5s strike timer
         assertEquals(150, boss.getMaxHp(), "Boss total HP must be 150 (3 phases x 50 HP)");
         assertEquals(1, boss.getCurrentPhase(), "Boss starts in Phase 1");
         assertEquals(50, boss.getCurrentPhaseHp(), "Phase 1 HP must be 50");
-        assertFloatEquals(15.0f, boss.getMaxHitTimer(), 0.001f, "Phase 1 hit timer must be 15.0s");
+        assertFloatEquals(12.5f, boss.getMaxHitTimer(), 0.001f, "Phase 1 hit timer must be 12.5s");
 
         Player player = new Player(); // 100 HP
-        // Verify Phase 1 does NOT strike before 15s, DOES strike at 15s
-        boss.update(14.9f, player);
-        assertEquals(100, player.getCurrentHp(), "Boss must NOT hit player at 14.9s in Phase 1");
+        // Verify Phase 1 does NOT strike before 12.5s, DOES strike at 12.5s
+        boss.update(12.4f, player);
+        assertEquals(100, player.getCurrentHp(), "Boss must NOT hit player at 12.4s in Phase 1");
         boss.update(0.15f, player);
         assertEquals(80, player.getCurrentHp(), "Boss strike must deal balanced 20 damage in Phase 1");
 
@@ -522,24 +522,24 @@ public class GameVerificationRunner {
         assertEquals(1, boss.getCurrentPhase(), "Still Phase 1 at 125 HP (25/50 remaining)");
         assertEquals(25, boss.getCurrentPhaseHp(), "Phase 1 remaining HP should be 25");
 
-        // Deal 25 more damage (total 50) -> Phase 2 (50 HP, 10s hit timer, resets timer!)
+        // Deal 25 more damage (total 50) -> Phase 2 (50 HP, 8.5s hit timer, resets timer!)
         for (int i = 0; i < 25; i++) {
             boss.takeShot(1);
             if (boss.pollPendingWeaponDrop()) dropsTriggered++;
         }
         assertEquals(2, boss.getCurrentPhase(), "Boss must enter Phase 2 after 50 damage");
         assertEquals(50, boss.getCurrentPhaseHp(), "Phase 2 must start with 50 HP");
-        assertFloatEquals(10.0f, boss.getMaxHitTimer(), 0.001f, "Phase 2 hit timer must be 10.0s");
-        assertFloatEquals(10.0f, boss.getCurrentHitTimer(), 0.001f, "Phase 2 transition must reset hit timer to 10.0s");
+        assertFloatEquals(8.5f, boss.getMaxHitTimer(), 0.001f, "Phase 2 hit timer must be 8.5s");
+        assertFloatEquals(8.5f, boss.getCurrentHitTimer(), 0.001f, "Phase 2 transition must reset hit timer to 8.5s");
         assertTrue(events.contains(GameEvent.BOSS_PHASE_CHANGED), "BOSS_PHASE_CHANGED must fire for Phase 2");
 
-        // Verify Phase 2 strikes at 10s, NOT before
-        boss.update(9.9f, player);
-        assertEquals(80, player.getCurrentHp(), "Boss must NOT strike at 9.9s in Phase 2");
+        // Verify Phase 2 strikes at 8.5s, NOT before
+        boss.update(8.4f, player);
+        assertEquals(80, player.getCurrentHp(), "Boss must NOT strike at 8.4s in Phase 2");
         boss.update(0.15f, player);
-        assertEquals(60, player.getCurrentHp(), "Boss strike at 10.0s in Phase 2 deals 20 dmg");
+        assertEquals(60, player.getCurrentHp(), "Boss strike at 8.5s in Phase 2 deals 20 dmg");
 
-        // 4. Deal 50 damage in Phase 2 (using 2-damage shots like Sacred Revolver -> 25 shots) -> Phase 3 (50 HP, 8s)
+        // 4. Deal 50 damage in Phase 2 (using 2-damage shots like Sacred Revolver -> 25 shots) -> Phase 3 (50 HP, 6.5s)
         events.clear();
         for (int i = 0; i < 25; i++) {
             boss.takeShot(2);
@@ -547,15 +547,15 @@ public class GameVerificationRunner {
         }
         assertEquals(3, boss.getCurrentPhase(), "Boss must enter Phase 3 after 100 total damage");
         assertEquals(50, boss.getCurrentPhaseHp(), "Phase 3 must start with 50 HP");
-        assertFloatEquals(8.0f, boss.getMaxHitTimer(), 0.001f, "Phase 3 hit timer must be 8.0s");
-        assertFloatEquals(8.0f, boss.getCurrentHitTimer(), 0.001f, "Phase 3 transition must reset hit timer to 8.0s");
+        assertFloatEquals(6.5f, boss.getMaxHitTimer(), 0.001f, "Phase 3 hit timer must be 6.5s");
+        assertFloatEquals(6.5f, boss.getCurrentHitTimer(), 0.001f, "Phase 3 transition must reset hit timer to 6.5s");
         assertTrue(events.contains(GameEvent.BOSS_PHASE_CHANGED), "BOSS_PHASE_CHANGED must fire for Phase 3");
 
-        // Verify Phase 3 strikes at 8s, NOT before
-        boss.update(7.9f, player);
-        assertEquals(60, player.getCurrentHp(), "Boss must NOT strike at 7.9s in Phase 3");
+        // Verify Phase 3 strikes at 6.5s, NOT before
+        boss.update(6.4f, player);
+        assertEquals(60, player.getCurrentHp(), "Boss must NOT strike at 6.4s in Phase 3");
         boss.update(0.15f, player);
-        assertEquals(40, player.getCurrentHp(), "Boss strike at 8.0s in Phase 3 deals 20 dmg (player still alive!)");
+        assertEquals(40, player.getCurrentHp(), "Boss strike at 6.5s in Phase 3 deals 20 dmg (player still alive!)");
 
         // 5. Deal final 50 damage -> Boss defeated!
         for (int i = 0; i < 49; i++) {
@@ -568,7 +568,7 @@ public class GameVerificationRunner {
         assertEquals(5, dropsTriggered, "Boss should trigger 5 balanced weapon drops across the 3 phases");
 
         GameEventBus.getInstance().clearObservers();
-        System.out.println("[PASS] 8. Stage 4 Final Boss (Buto Ijo: 3 phases x 50 HP, 15s/10s/8s strikes, balanced drops) verified.");
+        System.out.println("[PASS] 8. Stage 4 Final Boss (Buto Ijo: 3 phases x 50 HP, 12.5s/8.5s/6.5s strikes, balanced drops) verified.");
     }
 
     private static int countType(List<EnemyType> list, EnemyType target) {

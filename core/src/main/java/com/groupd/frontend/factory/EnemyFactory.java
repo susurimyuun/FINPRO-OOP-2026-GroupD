@@ -95,14 +95,14 @@ public class EnemyFactory {
     }
 
     private float randomInZoneX(Rectangle zone, float baseWidth) {
-        float margin = baseWidth * GameConfig.ENEMY_MIN_SCALE * 0.6f;
+        float margin = baseWidth * 0.5f;
         float minX = zone.x + margin;
         float maxX = zone.x + zone.width - margin;
         return minX + random.nextFloat() * Math.max(1f, maxX - minX);
     }
 
     private float randomInZoneY(Rectangle zone, float baseHeight) {
-        float margin = baseHeight * GameConfig.ENEMY_MIN_SCALE * 0.6f;
+        float margin = baseHeight * 0.5f;
         float minY = zone.y + margin;
         float maxY = zone.y + zone.height - margin;
         return minY + random.nextFloat() * Math.max(1f, maxY - minY);

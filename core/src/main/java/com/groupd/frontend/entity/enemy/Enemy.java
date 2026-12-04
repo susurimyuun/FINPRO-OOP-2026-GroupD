@@ -12,7 +12,7 @@ import com.groupd.frontend.observer.GameEventBus;
 
 /**
  * Abstract base class for all KLIWAN enemies (Abstraction & Inheritance).
- * Manages HP, hitTimer countdown, pseudo-3D approach scaling, strict zone clamping,
+ * Manages HP, hitTimer countdown, consistent entity sizing, strict zone clamping,
  * hit detection, and the "Hit Player" attack behavior when hitTimer reaches 0.
  */
 public abstract class Enemy {
@@ -147,14 +147,6 @@ public abstract class Enemy {
         // Default enemies have single-phase behavior
     }
 
-    protected float getMinScale() {
-        return GameConfig.ENEMY_MIN_SCALE;
-    }
-
-    protected float getMaxScale() {
-        return GameConfig.ENEMY_MAX_SCALE;
-    }
-
     protected void setMaxHitTimer(float maxHitTimer) {
         this.maxHitTimer = maxHitTimer;
     }
@@ -188,20 +180,18 @@ public abstract class Enemy {
     }
 
     /**
-     * Visual & hitbox scale smoothly growing larger as hitTimer approaches 0.
+     * Consistent scale factor for this enemy (size stays fixed rather than expanding).
      */
     public float getApproachScale() {
-        float minScale = getMinScale();
-        float maxScale = getMaxScale();
-        return minScale + (maxScale - minScale) * getApproachProgress();
+        return 1.0f;
     }
 
     public float getScaledWidth() {
-        return baseWidth * getApproachScale();
+        return baseWidth;
     }
 
     public float getScaledHeight() {
-        return baseHeight * getApproachScale();
+        return baseHeight;
     }
 
     /**

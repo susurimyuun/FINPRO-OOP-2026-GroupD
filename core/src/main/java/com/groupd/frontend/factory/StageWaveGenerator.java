@@ -12,7 +12,7 @@ import java.util.Random;
  * - Stage 1: Only Normal Ground and Normal Flying enemies.
  * - Stage 2: Majority Normal enemies (~75%) + small portion of Glasscannon and Tank (~25%).
  * - Stage 3: Exact 3:1 ratio of (Glasscannon + Tank) to (Normal Flying + Normal Ground).
- * - Stage 4 (Final Boss Stage): Single enemy — Buto Ijo (3 phases x 50 HP; 15s / 10s / 8s strikes).
+ * - Stage 4 (Final Boss Stage): Single enemy — Buto Ijo (3 phases x 50 HP; 12.5s / 8.5s / 6.5s strikes).
  */
 public class StageWaveGenerator {
 
@@ -62,9 +62,9 @@ public class StageWaveGenerator {
         List<EnemyType> queue = new ArrayList<EnemyType>();
 
         if (stageNumber <= 1) {
-            // Stage 1: ONLY Flying Normal and Ground Normal (6 + 6 = 12)
-            addEnemies(queue, EnemyType.FLYING_NORMAL, 6);
-            addEnemies(queue, EnemyType.GROUND_NORMAL, 6);
+            // Stage 1: ONLY Flying Normal and Ground Normal (14 + 14 = 28)
+            addEnemies(queue, EnemyType.FLYING_NORMAL, 14);
+            addEnemies(queue, EnemyType.GROUND_NORMAL, 14);
             Collections.shuffle(queue, random);
             return new StageDefinition(
                 1,
@@ -72,14 +72,14 @@ public class StageWaveGenerator {
                 "Normal Flying & Ground Spirits Only",
                 queue,
                 3,
-                1.5f
+                1.9f
             );
         } else if (stageNumber == 2) {
-            // Stage 2: Majority Normal (12 = 75%) + Few Glasscannon & Tank (4 = 25%)
-            addEnemies(queue, EnemyType.FLYING_NORMAL, 6);
-            addEnemies(queue, EnemyType.GROUND_NORMAL, 6);
-            addEnemies(queue, EnemyType.FLYING_GLASSCANNON, 2);
-            addEnemies(queue, EnemyType.GROUND_TANK, 2);
+            // Stage 2: Majority Normal (24 = 75%) + Few Glasscannon & Tank (8 = 25%)
+            addEnemies(queue, EnemyType.FLYING_NORMAL, 12);
+            addEnemies(queue, EnemyType.GROUND_NORMAL, 12);
+            addEnemies(queue, EnemyType.FLYING_GLASSCANNON, 4);
+            addEnemies(queue, EnemyType.GROUND_TANK, 4);
             Collections.shuffle(queue, random);
             return new StageDefinition(
                 2,
@@ -87,15 +87,15 @@ public class StageWaveGenerator {
                 "Mostly Normal Spirits + Glasscannon & Tank Ambush",
                 queue,
                 4,
-                1.35f
+                1.65f
             );
         } else if (stageNumber == 3) {
             // Stage 3: Exact 3:1 ratio of Elite (Glasscannon + Tank) to Normal
-            // Elite = 9 Glasscannon + 9 Tank = 18 | Normal = 3 FlyingNormal + 3 GroundNormal = 6 -> 18:6 = 3:1
-            addEnemies(queue, EnemyType.FLYING_GLASSCANNON, 9);
-            addEnemies(queue, EnemyType.GROUND_TANK, 9);
-            addEnemies(queue, EnemyType.FLYING_NORMAL, 3);
-            addEnemies(queue, EnemyType.GROUND_NORMAL, 3);
+            // Elite = 15 Glasscannon + 15 Tank = 30 | Normal = 5 FlyingNormal + 5 GroundNormal = 10 -> 30:10 = 3:1
+            addEnemies(queue, EnemyType.FLYING_GLASSCANNON, 15);
+            addEnemies(queue, EnemyType.GROUND_TANK, 15);
+            addEnemies(queue, EnemyType.FLYING_NORMAL, 5);
+            addEnemies(queue, EnemyType.GROUND_NORMAL, 5);
             Collections.shuffle(queue, random);
             return new StageDefinition(
                 3,
@@ -103,7 +103,7 @@ public class StageWaveGenerator {
                 "3:1 Glasscannon & Tank vs Normal Spirits",
                 queue,
                 4,
-                1.15f
+                1.45f
             );
         } else {
             // Stage 4 (New Final Stage): Single Final Boss — Buto Ijo (3 Phases x 50 HP)
@@ -111,7 +111,7 @@ public class StageWaveGenerator {
             return new StageDefinition(
                 4,
                 "STAGE 4: BUTO IJO",
-                "Final Boss — 3 Phases x 50 HP (15s -> 10s -> 8s Attacks)",
+                "Final Boss — 3 Phases x 50 HP (12.5s -> 8.5s -> 6.5s Attacks)",
                 queue,
                 1,
                 1.0f
