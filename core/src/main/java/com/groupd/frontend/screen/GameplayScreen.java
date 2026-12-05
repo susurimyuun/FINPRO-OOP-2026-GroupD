@@ -554,9 +554,12 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
             int remainingCount = Math.max(1, 3 - (int) countdownElapsed);
             mainText = String.valueOf(remainingCount);
             subText = "GET READY!";
-            titleFont.setColor(remainingCount == 1
-                    ? new Color(1.0f, 0.34f, 0.30f, 1f)
-                    : new Color(0.98f, 0.88f, 0.36f, 1f));
+            // setColor(r,g,b,a) avoids allocating a new Color object every frame
+            if (remainingCount == 1) {
+                titleFont.setColor(1.0f, 0.34f, 0.30f, 1f);
+            } else {
+                titleFont.setColor(0.98f, 0.88f, 0.36f, 1f);
+            }
         }
 
         layout.setText(titleFont, mainText);

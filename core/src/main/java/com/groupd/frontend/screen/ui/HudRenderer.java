@@ -1,7 +1,6 @@
 package com.groupd.frontend.screen.ui;
 
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
@@ -15,9 +14,6 @@ import com.groupd.frontend.entity.player.Weapon;
 import com.groupd.frontend.observer.GameEvent;
 import com.groupd.frontend.observer.GameObserver;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
 import java.util.Locale;
 
 /**
@@ -27,33 +23,13 @@ import java.util.Locale;
  * Observes GameEventBus for instant visual feedback.
  */
 public class HudRenderer implements GameObserver {
-    private static final float CROSSHAIR_SPIN_SPEED = -70f;
+    private static final float CROSSHAIR_SPIN_SPEED = -70f; // degrees per second
     private static final float CROSSHAIR_BASE_SIZE = 74f;
-    private static final float CROSSHAIR_TRAIL_LIFETIME = 0.11f;
-    private static final int CROSSHAIR_MAX_TRAIL = 14;
-
-    private static class CrosshairTrailSample {
-        final float x;
-        final float y;
-        final float rotation;
-        final float size;
-        float life;
-
-        CrosshairTrailSample(float x, float y, float rotation, float size, float life) {
-            this.x = x;
-            this.y = y;
-            this.rotation = rotation;
-            this.size = size;
-            this.life = life;
-        }
-    }
 
     private final GlyphLayout layout;
     private float damageFlashTimer;
     private float muzzleFlashTimer;
     private float crosshairSpinAngle;
-    private final CrosshairShake crosshairShake;
-    private final List<CrosshairTrailSample> crosshairTrail;
     private float toastTimer;
     private String toastMessage;
 
@@ -62,8 +38,6 @@ public class HudRenderer implements GameObserver {
         this.damageFlashTimer = 0f;
         this.muzzleFlashTimer = 0f;
         this.crosshairSpinAngle = 0f;
-        this.crosshairShake = new CrosshairShake();
-        this.crosshairTrail = new ArrayList<CrosshairTrailSample>();
         this.toastTimer = 0f;
         this.toastMessage = "";
     }
@@ -74,11 +48,6 @@ public class HudRenderer implements GameObserver {
             damageFlashTimer = 0.35f;
         } else if (event == GameEvent.PLAYER_SHOT) {
             muzzleFlashTimer = 0.08f;
-            crosshairShake.trigger(CrosshairShake.STRENGTH_SHOT);
-        } else if (event == GameEvent.SHOT_HIT) {
-            crosshairShake.trigger(CrosshairShake.STRENGTH_HIT);
-        } else if (event == GameEvent.ENEMY_KILLED) {
-            crosshairShake.trigger(CrosshairShake.STRENGTH_KILL);
         } else if (event == GameEvent.RELOAD_BLOCKED_FULL) {
             int maxAmmo = payload instanceof Integer ? ((Integer) payload).intValue() : GameConfig.WEAPON_MAX_AMMO;
             showToast("MAGAZINE FULL (" + maxAmmo + "/" + maxAmmo + ")", 1.0f);
@@ -110,15 +79,6 @@ public class HudRenderer implements GameObserver {
             muzzleFlashTimer = Math.max(0f, muzzleFlashTimer - delta);
         }
         crosshairSpinAngle = (crosshairSpinAngle + CROSSHAIR_SPIN_SPEED * delta) % 360f;
-        crosshairShake.update(delta);
-        Iterator<CrosshairTrailSample> trailIt = crosshairTrail.iterator();
-        while (trailIt.hasNext()) {
-            CrosshairTrailSample sample = trailIt.next();
-            sample.life -= delta;
-            if (sample.life <= 0f) {
-                trailIt.remove();
-            }
-        }
         if (toastTimer > 0f) {
             toastTimer = Math.max(0f, toastTimer - delta);
         }
@@ -339,53 +299,19 @@ public class HudRenderer implements GameObserver {
             body.setColor(Color.WHITE);
         }
 
-        // 5. Crosshair (glow + Twilight Princess motion blur) & inline reload indicator
+        // 5. Crosshair & inline reload indicator (render only READS state; update(dt) wrote it)
         if (showCrosshair) {
             float recoilBoost = muzzleFlashTimer > 0f ? 12f : 0f;
             float size = CROSSHAIR_BASE_SIZE + recoilBoost;
-            float tintR = 1f;
-            float tintG = 1f;
-            float tintB = 1f;
-            float tintA = 1f;
             if (weapon.isReloading()) {
-                tintG = 0.78f;
-                tintB = 0.2f;
-                tintA = 0.85f;
+                batch.setColor(1f, 0.78f, 0.2f, 0.85f);
             } else if (weapon.isSpecialWeapon()) {
-                tintG = 0.90f;
-                tintB = 0.30f;
+                batch.setColor(1f, 0.90f, 0.30f, 1f);
+            } else {
+                batch.setColor(Color.WHITE);
             }
-
-            Texture crosshairTex = assets.getCrosshairTex();
-            float drawX = mouseWorldX + crosshairShake.getOffsetX();
-            float drawY = mouseWorldY + crosshairShake.getOffsetY();
-            float rotation = crosshairSpinAngle + crosshairShake.getRotation();
-
-            // Additive pass: spatial/rotational motion-blur trail + soft Twilight Princess glow
-            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
-            for (CrosshairTrailSample sample : crosshairTrail) {
-                float ratio = Math.max(0f, sample.life / CROSSHAIR_TRAIL_LIFETIME);
-                float trailAlpha = ratio * ratio * 0.22f * tintA;
-                batch.setColor(tintR, tintG, tintB, trailAlpha);
-                drawCrosshairSprite(batch, crosshairTex, sample.x, sample.y, sample.size * 1.03f, sample.rotation);
-            }
-            // Subtle rotational smear even when cursor is stationary
-            batch.setColor(tintR, tintG, tintB, 0.14f * tintA);
-            drawCrosshairSprite(batch, crosshairTex, drawX, drawY, size * 1.02f, rotation + 10f);
-            batch.setColor(tintR, tintG, tintB, 0.07f * tintA);
-            drawCrosshairSprite(batch, crosshairTex, drawX, drawY, size * 1.04f, rotation + 20f);
-
-            // Soft outer glow halo
-            batch.setColor(tintR, tintG, tintB, 0.30f * tintA);
-            drawCrosshairSprite(batch, crosshairTex, drawX, drawY, size * 1.15f, rotation);
-
-            // Normal pass: sharp foreground reticle
-            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-            batch.setColor(tintR, tintG, tintB, tintA);
-            drawCrosshairSprite(batch, crosshairTex, drawX, drawY, size, rotation);
+            drawCrosshairSprite(batch, assets.getCrosshairTex(), mouseWorldX, mouseWorldY, size, crosshairSpinAngle);
             batch.setColor(Color.WHITE);
-
-            recordCrosshairTrail(drawX, drawY, rotation, size);
 
             if (weapon.isReloading()) {
                 float rBarW = 58f;
@@ -398,8 +324,6 @@ public class HudRenderer implements GameObserver {
                 batch.draw(pixel, rBarX, rBarY, rBarW * weapon.getReloadProgress(), rBarH);
                 batch.setColor(Color.WHITE);
             }
-        } else {
-            crosshairTrail.clear();
         }
     }
 
@@ -412,32 +336,5 @@ public class HudRenderer implements GameObserver {
                 rotation,
                 0, 0, tex.getWidth(), tex.getHeight(),
                 false, false);
-    }
-
-    private void recordCrosshairTrail(float drawX, float drawY, float rotation, float size) {
-        if (!crosshairTrail.isEmpty()) {
-            CrosshairTrailSample last = crosshairTrail.get(crosshairTrail.size() - 1);
-            float dx = drawX - last.x;
-            float dy = drawY - last.y;
-            float dist = (float) Math.hypot(dx, dy);
-            if (dist > 10f) {
-                int steps = Math.min(3, (int) (dist / 10f));
-                float dRot = rotation - last.rotation;
-                for (int i = 1; i <= steps; i++) {
-                    float t = (float) i / (steps + 1);
-                    float life = CROSSHAIR_TRAIL_LIFETIME * (0.75f + 0.25f * t);
-                    crosshairTrail.add(new CrosshairTrailSample(
-                            last.x + dx * t,
-                            last.y + dy * t,
-                            last.rotation + dRot * t,
-                            size,
-                            life));
-                }
-            }
-        }
-        crosshairTrail.add(new CrosshairTrailSample(drawX, drawY, rotation, size, CROSSHAIR_TRAIL_LIFETIME));
-        while (crosshairTrail.size() > CROSSHAIR_MAX_TRAIL) {
-            crosshairTrail.remove(0);
-        }
     }
 }
