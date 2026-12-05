@@ -1,0 +1,170 @@
+{
+  "info": {
+    "name": "KLIWON Scoring Backend API",
+    "description": "Ready-to-import Postman collection for testing KLIWON's Spring Boot /api/scores and /api/health endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "lastScoreId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "health"]
+        }
+      }
+    },
+    {
+      "name": "2. Create Score (Save New Score)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "    const body = pm.response.json();",
+              "    if (body && body.scoreId) {",
+              "        pm.collectionVariables.set('lastScoreId', body.scoreId);",
+              "    }",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"playerName\": \"Player\",\n  \"point\": 1500\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/scores",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "scores"]
+        }
+      }
+    },
+    {
+      "name": "3. Get Highest Score",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/scores/highest",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "scores", "highest"]
+        }
+      }
+    },
+    {
+      "name": "4. Get Top Leaderboard (limit=10)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/scores/leaderboard?limit=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "scores", "leaderboard"],
+          "query": [
+            {
+              "key": "limit",
+              "value": "10"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Get All Scores",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/scores",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "scores"]
+        }
+      }
+    },
+    {
+      "name": "6. Get Recent Scores",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/scores/recent",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "scores", "recent"]
+        }
+      }
+    },
+    {
+      "name": "7. Get Scores Above Value (minValue=500)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/scores/above/500",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "scores", "above", "500"]
+        }
+      }
+    },
+    {
+      "name": "8. Get Score By ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/scores/{{lastScoreId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "scores", "{{lastScoreId}}"]
+        }
+      }
+    },
+    {
+      "name": "9. Delete Score By ID",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/scores/{{lastScoreId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "scores", "{{lastScoreId}}"]
+        }
+      }
+    },
+    {
+      "name": "10. Clear All KLIWON Scores (Reset to 0 Players)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/scores",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "scores"]
+        }
+      }
+    }
+  ]
+}

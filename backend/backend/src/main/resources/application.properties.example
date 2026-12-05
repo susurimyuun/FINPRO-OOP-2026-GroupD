@@ -1,0 +1,7 @@
+spring.application.name=KLIWON-Scoring-Backend
+server.port=8080
+
+# Copy this file to application.properties and set your PostgreSQL / NeonDB connection URL
+spring.datasource.url=jdbc:postgresql://<HOST>/<DB_NAME>?user=<USER>&password=<PASSWORD>&sslmode=require
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
