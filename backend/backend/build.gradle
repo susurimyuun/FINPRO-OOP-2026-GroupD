@@ -30,6 +30,10 @@ springBoot {
 	mainClass = 'com.groupd.backend.BackendApplication'
 }
 
+jar {
+	enabled = false
+}
+
 tasks.named('test') {
 	useJUnitPlatform()
 }
