@@ -37,7 +37,8 @@ public class BackendScoreClient {
         Net.HttpRequest request = new Net.HttpRequest(Net.HttpMethods.GET);
         request.setUrl(baseUrl + "/api/health");
         request.setHeader("Accept", "application/json");
-        request.setTimeOut(4000);
+        request.setHeader("User-Agent", "KLIWON-Client/1.0");
+        request.setTimeOut(10000);
 
         Gdx.net.sendHttpRequest(request, new Net.HttpResponseListener() {
             @Override
@@ -71,7 +72,8 @@ public class BackendScoreClient {
         request.setUrl(scoresEndpoint);
         request.setHeader("Content-Type", "application/json");
         request.setHeader("Accept", "application/json");
-        request.setTimeOut(4000);
+        request.setHeader("User-Agent", "KLIWON-Client/1.0");
+        request.setTimeOut(10000);
         request.setContent(ScoreJsonCodec.toCreateRequestJson(entry));
 
         Gdx.net.sendHttpRequest(request, new Net.HttpResponseListener() {
@@ -106,7 +108,8 @@ public class BackendScoreClient {
         Net.HttpRequest request = new Net.HttpRequest(Net.HttpMethods.GET);
         request.setUrl(scoresEndpoint + "/highest");
         request.setHeader("Accept", "application/json");
-        request.setTimeOut(4000);
+        request.setHeader("User-Agent", "KLIWON-Client/1.0");
+        request.setTimeOut(10000);
 
         Gdx.net.sendHttpRequest(request, new Net.HttpResponseListener() {
             @Override
@@ -154,7 +157,8 @@ public class BackendScoreClient {
         Net.HttpRequest request = new Net.HttpRequest(Net.HttpMethods.DELETE);
         request.setUrl(scoresEndpoint + "/" + scoreId.trim());
         request.setHeader("Accept", "application/json");
-        request.setTimeOut(4000);
+        request.setHeader("User-Agent", "KLIWON-Client/1.0");
+        request.setTimeOut(10000);
 
         Gdx.net.sendHttpRequest(request, new Net.HttpResponseListener() {
             @Override
@@ -189,7 +193,8 @@ public class BackendScoreClient {
         Net.HttpRequest request = new Net.HttpRequest(Net.HttpMethods.GET);
         request.setUrl(url);
         request.setHeader("Accept", "application/json");
-        request.setTimeOut(4000);
+        request.setHeader("User-Agent", "KLIWON-Client/1.0");
+        request.setTimeOut(10000);
 
         Gdx.net.sendHttpRequest(request, new Net.HttpResponseListener() {
             @Override

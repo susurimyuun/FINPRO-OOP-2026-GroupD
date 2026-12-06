@@ -48,8 +48,8 @@ public final class GameConfig {
     public static final int POINTS_GROUND_TANK = 350;
     public static final int POINTS_STAGE_CLEAR_BASE = 500;
 
-    // Optional Spring Boot Backend REST API endpoint (/api/scores)
-    public static final String BACKEND_BASE_URL = "http://localhost:8080";
+    // Hosted Spring Boot Backend REST API endpoint (Railway + Neon PostgreSQL)
+    public static final String BACKEND_BASE_URL = "https://finpro-oop-2026-groupd-production-683e6d5a.up.railway.app";
     public static final String BACKEND_SCORES_ENDPOINT = BACKEND_BASE_URL + "/api/scores";
 
     private GameConfig() {

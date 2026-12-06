@@ -35,7 +35,7 @@ public class Main extends ApplicationAdapter implements GameObserver {
 
     private final BackendScoreClient healthClient = new BackendScoreClient();
     private final LinkedList<String> recentEvents = new LinkedList<>();
-    private String backendStatus = "CHECKING http://localhost:8080/api/health ...";
+    private String backendStatus = "CHECKING " + GameConfig.BACKEND_BASE_URL + "/api/health ...";
 
     @Override
     public void create() {
@@ -60,14 +60,14 @@ public class Main extends ApplicationAdapter implements GameObserver {
     }
 
     private void refreshFromBackend() {
-        backendStatus = "CHECKING http://localhost:8080/api/health ...";
+        backendStatus = "CHECKING " + GameConfig.BACKEND_BASE_URL + "/api/health ...";
         healthClient.checkHealthAsync(online -> {
             if (online) {
-                backendStatus = "ONLINE (Connected to Spring Boot :8080)";
+                backendStatus = "ONLINE (Connected to Railway + Neon Cloud)";
                 ScoreManager.getInstance().refreshHighestScore();
                 ScoreManager.getInstance().refreshLeaderboard(5);
             } else {
-                backendStatus = "OFFLINE (Run .\\gradlew.bat bootRun in backend\\backend)";
+                backendStatus = "OFFLINE (Unable to reach " + GameConfig.BACKEND_BASE_URL + ")";
             }
         });
     }

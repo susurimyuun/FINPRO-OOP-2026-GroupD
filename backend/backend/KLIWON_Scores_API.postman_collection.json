@@ -7,7 +7,7 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:8080"
+      "value": "https://finpro-oop-2026-groupd-production-683e6d5a.up.railway.app"
     },
     {
       "key": "lastScoreId",
