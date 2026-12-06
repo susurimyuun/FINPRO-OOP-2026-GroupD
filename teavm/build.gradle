@@ -1,0 +1,26 @@
+plugins {
+  id 'java'
+}
+
+java.sourceCompatibility = 11
+java.targetCompatibility = 11
+[compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
+eclipse.project.name = appName + '-teavm'
+
+dependencies {
+  implementation project(':core')
+  implementation "com.github.xpenatan.gdx-teavm:backend-teavm:$gdxTeaVMVersion"
+}
+
+tasks.register('buildJavaScript', JavaExec) {
+  dependsOn classes
+  group = 'build'
+  description = 'Transpiles KLIWON to HTML5/WebGL JavaScript using TeaVM.'
+  mainClass.set('com.groupd.frontend.teavm.TeaVMBuilder')
+  classpath = sourceSets.main.runtimeClasspath
+  workingDir = projectDir
+}
+
+tasks.named('build') {
+  dependsOn 'buildJavaScript'
+}

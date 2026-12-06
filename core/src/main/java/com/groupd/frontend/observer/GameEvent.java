@@ -1,0 +1,31 @@
+package com.groupd.frontend.observer;
+
+/**
+ * Domain events broadcast across gameplay, HUD, audio, and stage controllers.
+ */
+public enum GameEvent {
+    PLAYER_SHOT,
+    SHOT_HIT,
+    SHOT_MISSED,
+    AMMO_CHANGED,
+    RELOAD_STARTED,
+    RELOAD_COMPLETED,
+    RELOAD_BLOCKED_FULL,
+    SHOT_BLOCKED_RELOADING,
+    WEAPON_DROPPED,
+    WEAPON_PICKUP_COLLECTED,
+    WEAPON_EXPIRED,
+    TACTICAL_PICKUP_DROPPED,
+    TACTICAL_PICKUP_COLLECTED,
+    ENEMY_SPAWNED,
+    ENEMY_KILLED,
+    ENEMY_HIT_PLAYER,
+    PLAYER_DAMAGED,
+    PLAYER_DIED,
+    COUNTDOWN_TICK,
+    STAGE_STARTED,
+    STAGE_CLEARED,
+    STAGE_BONUS_AWARDED,
+    GAME_WON,
+    UI_CLICK
+}
