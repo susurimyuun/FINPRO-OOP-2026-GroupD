@@ -1,5 +1,6 @@
 package com.groupd.frontend.screen;
 
+import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
@@ -69,8 +70,13 @@ public final class LoadingScreen extends ScreenAdapter {
     }
 
     private Texture loadMipmap(String file) {
-        Texture result = new Texture(Gdx.files.internal("ui/loading/" + file), true);
-        result.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+        boolean useMipmaps = Gdx.app == null
+                || Gdx.app.getType() != Application.ApplicationType.WebGL
+                || (Gdx.graphics != null && Gdx.graphics.isGL30Available());
+        Texture result = new Texture(Gdx.files.internal("ui/loading/" + file), useMipmaps);
+        result.setFilter(
+                useMipmaps ? Texture.TextureFilter.MipMapLinearLinear : Texture.TextureFilter.Linear,
+                Texture.TextureFilter.Linear);
         return result;
     }
 

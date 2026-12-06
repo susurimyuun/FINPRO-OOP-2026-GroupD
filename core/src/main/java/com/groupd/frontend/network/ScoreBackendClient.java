@@ -1,5 +1,6 @@
 package com.groupd.frontend.network;
 
+import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Net;
 import com.groupd.frontend.config.GameConfig;
@@ -43,7 +44,19 @@ public class ScoreBackendClient {
     }
 
     public ScoreBackendClient() {
-        this(System.getProperty("kliwon.backend.url", GameConfig.DEFAULT_BACKEND_URL));
+        this(resolveDefaultBackendUrl());
+    }
+
+    private static String resolveDefaultBackendUrl() {
+        try {
+            String prop = System.getProperty("kliwon.backend.url");
+            if (prop != null && !prop.trim().isEmpty()) {
+                return prop;
+            }
+        } catch (Throwable ignored) {
+            // Browser / sandboxed environments may disallow System.getProperty
+        }
+        return GameConfig.DEFAULT_BACKEND_URL;
     }
 
     public ScoreBackendClient(String baseUrl) {
@@ -385,7 +398,9 @@ public class ScoreBackendClient {
         request.setUrl(url);
         request.setTimeOut(REQUEST_TIMEOUT_MS);
         request.setHeader("Accept", "application/json");
-        request.setHeader("User-Agent", USER_AGENT);
+        if (Gdx.app == null || Gdx.app.getType() != Application.ApplicationType.WebGL) {
+            request.setHeader("User-Agent", USER_AGENT);
+        }
         if (isAuthenticated()) {
             request.setHeader("Authorization", "Bearer " + authToken);
         }
@@ -442,7 +457,12 @@ public class ScoreBackendClient {
                     break;
                 default:
                     if (c < 0x20) {
-                        sb.append(String.format("\\u%04x", (int) c));
+                        sb.append("\\u00");
+                        String hex = Integer.toHexString(c);
+                        if (hex.length() < 2) {
+                            sb.append('0');
+                        }
+                        sb.append(hex);
                     } else {
                         sb.append(c);
                     }

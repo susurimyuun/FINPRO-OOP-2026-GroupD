@@ -1,5 +1,6 @@
 package com.groupd.frontend.core;
 
+import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
@@ -228,12 +229,22 @@ public class AssetLoader {
     }
 
     private Cursor createBlankCursor() {
-        Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-        pm.setColor(0f, 0f, 0f, 0f);
-        pm.fill();
-        Cursor cursor = Gdx.graphics.newCursor(pm, 0, 0);
-        pm.dispose();
-        return cursor;
+        try {
+            Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+            pm.setColor(0f, 0f, 0f, 0f);
+            pm.fill();
+            Cursor cursor = Gdx.graphics.newCursor(pm, 0, 0);
+            pm.dispose();
+            return cursor;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private boolean canUseNpotMipmaps() {
+        return Gdx.app == null
+                || Gdx.app.getType() != Application.ApplicationType.WebGL
+                || (Gdx.graphics != null && Gdx.graphics.isGL30Available());
     }
 
     private Texture loadTexture(String internalPath, boolean linearFilter) {
@@ -251,9 +262,12 @@ public class AssetLoader {
     }
 
     private Texture loadMipmapTexture(String internalPath) {
-        Texture tex = new Texture(Gdx.files.internal(internalPath), true);
-        tex.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
-        return tex;
+        if (canUseNpotMipmaps()) {
+            Texture tex = new Texture(Gdx.files.internal(internalPath), true);
+            tex.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+            return tex;
+        }
+        return loadTexture(internalPath, true);
     }
 
     private Texture loadOptionalMipmapTexture(String internalPath) {
@@ -261,9 +275,12 @@ public class AssetLoader {
         if (!handle.exists()) {
             return null;
         }
-        Texture tex = new Texture(handle, true);
-        tex.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
-        return tex;
+        if (canUseNpotMipmaps()) {
+            Texture tex = new Texture(handle, true);
+            tex.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+            return tex;
+        }
+        return loadTexture(internalPath, true);
     }
 
     private Sound loadSound(String internalPath) {

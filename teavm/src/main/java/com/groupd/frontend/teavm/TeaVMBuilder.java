@@ -3,6 +3,7 @@ package com.groupd.frontend.teavm;
 import com.github.xpenatan.gdx.backends.teavm.config.AssetFileHandle;
 import com.github.xpenatan.gdx.backends.teavm.config.TeaBuildConfiguration;
 import com.github.xpenatan.gdx.backends.teavm.config.TeaBuilder;
+import org.teavm.tooling.TeaVMTool;
 import org.teavm.vm.TeaVMOptimizationLevel;
 
 import java.io.File;
@@ -22,13 +23,18 @@ public class TeaVMBuilder {
         teaBuildConfiguration.htmlTitle = "KLIWON - Indonesian Folklore Exorcist Shooter";
         teaBuildConfiguration.htmlWidth = 1280;
         teaBuildConfiguration.htmlHeight = 720;
+        teaBuildConfiguration.showLoadingLogo = false;
 
-        TeaBuilder.config(teaBuildConfiguration);
-        org.teavm.tooling.TeaVMTool tool = new org.teavm.tooling.TeaVMTool();
+        TeaVMTool tool = TeaBuilder.config(teaBuildConfiguration);
         tool.setMainClass(TeaVMLauncher.class.getName());
         tool.setObfuscated(true);
         tool.setOptimizationLevel(TeaVMOptimizationLevel.SIMPLE);
-        TeaBuilder.build(tool);
+
+        boolean success = TeaBuilder.build(tool);
+        File appJs = new File(teaBuildConfiguration.webappPath, "webapp/teavm/app.js");
+        if (!success || !appJs.exists() || appJs.length() == 0L) {
+            throw new IllegalStateException("TeaVM build failed or did not generate webapp/teavm/app.js");
+        }
 
         patchIndexHtmlForItch(new File(teaBuildConfiguration.webappPath, "webapp/index.html"));
     }
@@ -36,18 +42,20 @@ public class TeaVMBuilder {
     /**
      * Enhances generated index.html for seamless itch.io browser play:
      * - Dark horror background matching KLIWON's palette (#0e0d0c)
-     * - Disables browser right-click context menu on canvas so [RMB] Reload works cleanly
+     * - Disables browser right-click context menu so [RMB] Reload works cleanly
      * - Focuses window/canvas on pointer interaction so keyboard controls work inside iframes
      */
     private static void patchIndexHtmlForItch(File indexFile) throws IOException {
         if (!indexFile.exists()) {
-            return;
+            throw new IllegalStateException("Expected generated index.html not found: " + indexFile);
         }
         String html = new String(Files.readAllBytes(indexFile.toPath()), StandardCharsets.UTF_8);
         String itchSnippet =
                 "<style>\n"
                 + "html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0e0d0c; }\n"
                 + "canvas { display: block; outline: none; user-select: none; -webkit-user-select: none; }\n"
+                + "#progress-box { border-color: #b4926d; background: rgba(26,25,23,0.92); }\n"
+                + "#progress-bar { background: #89271f; box-shadow: 0 0 18px rgba(137,39,31,0.75); }\n"
                 + "</style>\n"
                 + "<script>\n"
                 + "window.addEventListener('contextmenu', function(e) { e.preventDefault(); }, false);\n"

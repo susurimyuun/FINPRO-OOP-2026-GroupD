@@ -611,13 +611,17 @@ public class GameplayScreen extends ScreenAdapter implements GameObserver, Shoot
             return;
         }
         systemCursorHidden = hide;
-        if (hide) {
-            Cursor blankCursor = AssetLoader.getInstance().getBlankCursor();
-            if (blankCursor != null) {
-                Gdx.graphics.setCursor(blankCursor);
+        try {
+            if (hide) {
+                Cursor blankCursor = AssetLoader.getInstance().getBlankCursor();
+                if (blankCursor != null) {
+                    Gdx.graphics.setCursor(blankCursor);
+                }
+            } else {
+                Gdx.graphics.setSystemCursor(Cursor.SystemCursor.Arrow);
             }
-        } else {
-            Gdx.graphics.setSystemCursor(Cursor.SystemCursor.Arrow);
+        } catch (Throwable ignored) {
+            // Gracefully ignore if browser restricts custom cursor switching
         }
     }
 

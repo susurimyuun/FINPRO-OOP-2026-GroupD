@@ -156,6 +156,13 @@ public class AudioManager implements GameObserver {
         }
     }
 
+    /** Resumes desired BGM after first user gesture (needed for browser Web Audio autoplay policy). */
+    public void ensureMusicPlaying() {
+        if (activeMusic != null && !muted && bgmVolume > 0.01f && !activeMusic.isPlaying()) {
+            applyMusicState();
+        }
+    }
+
     private void applyMusicState() {
         if (activeMusic == null) {
             return;

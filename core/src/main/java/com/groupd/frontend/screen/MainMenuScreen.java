@@ -1,5 +1,6 @@
 package com.groupd.frontend.screen;
 
+import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
@@ -271,6 +272,10 @@ public class MainMenuScreen extends ScreenAdapter {
         }
         commitInlineName();
         playClick();
+        if (Gdx.app != null && Gdx.app.getType() == Application.ApplicationType.WebGL) {
+            showNotice("CLOSE BROWSER TAB TO EXIT", 2.5f);
+            return;
+        }
         exitingGame = true;
         exitFadeAlpha = 0f;
     }
@@ -315,6 +320,10 @@ public class MainMenuScreen extends ScreenAdapter {
 
             @Override
             public boolean keyDown(int keycode) {
+                AudioManager unlockAm = game.getAudioManager();
+                if (unlockAm != null) {
+                    unlockAm.ensureMusicPlaying();
+                }
                 if (game.isTransitioning() || exitingGame) {
                     return false;
                 }
@@ -358,6 +367,10 @@ public class MainMenuScreen extends ScreenAdapter {
 
             @Override
             public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+                AudioManager unlockAm = game.getAudioManager();
+                if (unlockAm != null) {
+                    unlockAm.ensureMusicPlaying();
+                }
                 if (game.isTransitioning() || exitingGame || button != Input.Buttons.LEFT) {
                     return false;
                 }

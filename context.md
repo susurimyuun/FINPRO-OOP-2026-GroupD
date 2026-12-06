@@ -116,6 +116,9 @@ This document tracks **every pure-LibGDX (`com.badlogic.gdx.*`, Java 8)** bug fi
   - Added `HudRenderer.reset()` on stage loads, nulled all disposed references in `AssetLoader.dispose()`, added full `ScoreBackendClient.escapeJsonString()`, fixed `SaveManager.saveStage()` highest-stage persistence ordering, and moved `build.gradle`'s `generateAssetList` into `doLast`.
 - **Live `F3` Diagnostic Overlay (`screen/ui/DebugOverlayRenderer.java`):**
   - Visualizes `AIR_ZONE`, `GROUND_ZONE`, live enemy hitboxes (skipping dead enemies), FPS, `SpriteBatch.renderCalls`, live enemy count, and `VfxManager` pool telemetry.
+- **HTML5/WebGL Browser Build via TeaVM (`teavm/`, `itch-build.zip`):**
+  - Added the `teavm` module (`com.github.xpenatan.gdx-teavm:backend-teavm:1.1.0` matching LibGDX `1.13.1`, Java 11 source/target in `teavm/build.gradle`, `TeaVMLauncher.java`, and `TeaVMBuilder.java` outputting `teavm/build/dist/webapp/` + itch.io-ready `itch-build.zip`).
+  - Hardened `core/` for zero-error WebGL browser runtime: pure-Java UTC ISO-8601 + UUID-v4 helpers in `ScoreEntry` (removed `java.time.LocalDateTime` and `UUID.randomUUID()`), WebGL-safe `ScoreBackendClient` (skips browser-forbidden `User-Agent` header on WebGL, guards `System.getProperty`), automatic WebGL 1.0 NPOT mipmap fallback in `AssetLoader` & `LoadingScreen`, safe custom cursor guards, Web Audio autoplay resume on first user gesture (`AudioManager.ensureMusicPlaying()`), graceful `EXIT?` browser notice in `MainMenuScreen`, and `index.html` right-click suppression + iframe focus/scroll guards for `[RMB]` Reload and keyboard controls on itch.io.
 
 ---
 

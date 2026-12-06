@@ -17,6 +17,9 @@
 # Run the desktop game (LWJGL3) — connects to the hosted Railway Spring Boot backend by default
 .\gradlew.bat lwjgl3:run
 
+# Build the HTML5/WebGL browser version via TeaVM (outputs to teavm/build/dist/webapp/)
+.\gradlew.bat teavm:build
+
 # Run the automated 10-suite mechanics & backend-contract verification runner
 .\gradlew.bat core:verifyMechanics
 
@@ -31,6 +34,7 @@
 - **Shootable Tactical Pickups:** 10% **Special Gun** (`special_gun.png`, 8 rounds, 2x DMG, 5.0s, shown in the bottom-left HUD while active), **Medkit** (`medkit.png`, +25 HP heal), and **Adderall** (`adderal.png`, 4.5s enemy time-slow), paired with the survival-horror `ammo.png` emblem in the bottom-right HUD ammo panel.
 - **Choreographed 8-Layer Dossier Main Menu, Stage Select & Leaderboard:** 8 independent trilinear-mipmapped layers (`assets/ui/menu/*.png`) with `MenuAnimations` staggered pop-in entrance, gentle portrait sway & polaroid float, opposing parallax, `1.07x` hover lift/tilt on `PLAY` / `EXIT?`, fade-to-black exit curtain, `Cutive Mono` inline `NAME:` typing on `file.png`, `CONFIDENTIAL` stamp → Case Files (New Game, Continue & unlocked Stages 1–3), `portrait.png` → Top-5 Hall of Exorcists leaderboard, `ghost.png`/`mystery.png` → folklore evidence notes, and Spring Boot backend sync (with offline fallback).
 - **Stage Clear Bonuses & Combo Multipliers:** Hit streak multipliers (`5+ -> 1.5x`, `10+ -> 2.0x`, `20+ -> 3.0x`), plus `+300` No-Damage and `+200` Sharp-Aim (`>=70%`) stage bonuses.
+- **HTML5/WebGL Browser Build (`teavm/` & `itch-build.zip`):** Built with `gdx-teavm 1.1.0` (TeaVM `0.11.0`) for zero-download browser play on itch.io with responsive full-frame canvas, right-click context menu suppression (`[RMB]` Reload), WebGL 1.0/2.0 NPOT texture safety, Web Audio autoplay resume, and live HTTPS/CORS Railway cloud leaderboard sync.
 - **Spring Boot + PostgreSQL Cloud Scoring Backend (`backend/`):** Full standalone Spring Boot 4.1.1 REST API (`GET /api/health`, `POST /api/scores`, `GET /api/scores/leaderboard?limit=N`, `GET /api/scores/highest`, `GET /api/scores/recent`, `GET /api/scores/above/{minValue}`, `DELETE /api/scores/{scoreId}`, `Dockerfile`, and `KLIWON_Scores_API.postman_collection.json`), wired to `ScoreBackendClient` / `ScoreEntry` / `ScoreJsonCodec` for live Cloud Leaderboard sync across `MainMenuScreen`, `GameplayScreen`, `LeaderboardOverlay`, and `VictoryScreen` with automatic local offline fallback.
 
 ## Architecture & OOP Design Patterns
