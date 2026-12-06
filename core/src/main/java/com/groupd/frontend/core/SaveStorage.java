@@ -11,4 +11,18 @@ public interface SaveStorage {
     void putInteger(String key, int value);
     void putBoolean(String key, boolean value);
     void flush();
+
+    default String getString(String key, String defaultValue) {
+        return defaultValue;
+    }
+
+    default void putString(String key, String value) {
+    }
+
+    default float getFloat(String key, float defaultValue) {
+        return defaultValue;
+    }
+
+    default void putFloat(String key, float value) {
+    }
 }

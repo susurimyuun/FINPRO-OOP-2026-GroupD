@@ -1,6 +1,8 @@
 package com.groupd.frontend.entity.player.state;
 
 import com.groupd.frontend.entity.player.Weapon;
+import com.groupd.frontend.observer.GameEvent;
+import com.groupd.frontend.observer.GameEventBus;
 
 /**
  * Weapon state during the 0.5-second reload cooldown.
@@ -11,6 +13,7 @@ public class ReloadingState implements WeaponState {
 
     @Override
     public boolean onShoot(Weapon weapon) {
+        GameEventBus.getInstance().publish(GameEvent.SHOT_BLOCKED_RELOADING, weapon.getReloadTimeRemaining());
         return false;
     }
 

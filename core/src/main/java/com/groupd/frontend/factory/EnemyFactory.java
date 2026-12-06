@@ -11,8 +11,11 @@ import com.groupd.frontend.entity.enemy.FlyingGlassCannonEnemy;
 import com.groupd.frontend.entity.enemy.FlyingNormalEnemy;
 import com.groupd.frontend.entity.enemy.GroundNormalEnemy;
 import com.groupd.frontend.entity.enemy.GroundTankEnemy;
+import com.groupd.frontend.entity.enemy.movement.BossEnrageMovementStrategy;
+import com.groupd.frontend.entity.enemy.movement.HoppingHorizontalStrategy;
 import com.groupd.frontend.entity.enemy.movement.HorizontalMovementStrategy;
 import com.groupd.frontend.entity.enemy.movement.MovementStrategy;
+import com.groupd.frontend.entity.enemy.movement.SineWaveHorizontalStrategy;
 import com.groupd.frontend.entity.enemy.movement.VerticalMovementStrategy;
 
 import java.util.Random;
@@ -47,21 +50,21 @@ public class EnemyFactory {
             case FLYING_NORMAL: {
                 float x = randomInZoneX(GameConfig.AIR_ZONE, GameConfig.FLYING_NORMAL_WIDTH);
                 float y = randomInZoneY(GameConfig.AIR_ZONE, GameConfig.FLYING_NORMAL_HEIGHT);
-                MovementStrategy strategy = randomFlyingStrategy(positiveDir);
+                MovementStrategy strategy = randomFlyingStrategy(positiveDir, true);
                 Texture tex = assets != null ? assets.getFlyingNormalTex() : null;
                 return new FlyingNormalEnemy(x, y, strategy, tex);
             }
             case FLYING_GLASSCANNON: {
                 float x = randomInZoneX(GameConfig.AIR_ZONE, GameConfig.FLYING_GLASSCANNON_WIDTH);
                 float y = randomInZoneY(GameConfig.AIR_ZONE, GameConfig.FLYING_GLASSCANNON_HEIGHT);
-                MovementStrategy strategy = randomFlyingStrategy(positiveDir);
+                MovementStrategy strategy = randomFlyingStrategy(positiveDir, false);
                 Texture tex = assets != null ? assets.getFlyingGlassCannonTex() : null;
                 return new FlyingGlassCannonEnemy(x, y, strategy, tex);
             }
             case GROUND_NORMAL: {
                 float x = randomInZoneX(GameConfig.GROUND_ZONE, GameConfig.GROUND_NORMAL_WIDTH);
                 float y = randomInZoneY(GameConfig.GROUND_ZONE, GameConfig.GROUND_NORMAL_HEIGHT);
-                HorizontalMovementStrategy strategy = new HorizontalMovementStrategy(positiveDir);
+                HorizontalMovementStrategy strategy = new HoppingHorizontalStrategy(positiveDir);
                 Texture tex = assets != null ? assets.getGroundNormalTex() : null;
                 return new GroundNormalEnemy(x, y, strategy, tex);
             }
@@ -75,7 +78,7 @@ public class EnemyFactory {
             case BOSS_BUTO_IJO: {
                 float x = GameConfig.GROUND_ZONE.x + GameConfig.GROUND_ZONE.width * 0.5f;
                 float y = GameConfig.GROUND_ZONE.y + GameConfig.GROUND_ZONE.height * 0.5f;
-                HorizontalMovementStrategy strategy = new HorizontalMovementStrategy(positiveDir);
+                HorizontalMovementStrategy strategy = new BossEnrageMovementStrategy(positiveDir);
                 Texture tex = assets != null ? assets.getButoIjoTex() : null;
                 return new ButoIjoBoss(x, y, strategy, tex);
             }
@@ -85,11 +88,14 @@ public class EnemyFactory {
     }
 
     /**
-     * Flying enemies randomly move either strictly horizontally OR strictly vertically.
+     * Flying enemies randomly move either horizontally (swooping for Kuntilanak)
+     * OR strictly vertically within AIR_ZONE.
      */
-    private MovementStrategy randomFlyingStrategy(boolean positiveDir) {
+    private MovementStrategy randomFlyingStrategy(boolean positiveDir, boolean allowSwoop) {
         if (random.nextBoolean()) {
-            return new HorizontalMovementStrategy(positiveDir);
+            return allowSwoop
+                    ? new SineWaveHorizontalStrategy(positiveDir)
+                    : new HorizontalMovementStrategy(positiveDir);
         }
         return new VerticalMovementStrategy(positiveDir);
     }

@@ -8,7 +8,7 @@ import com.groupd.frontend.entity.enemy.movement.HorizontalMovementStrategy;
  * Ground Normal Enemy (Pocong):
  * - Zone: Ground only
  * - HP: 4 shots
- * - Hit Timer: 3.0 seconds
+ * - Hit Timer: 2.5 seconds
  * - Pattern: Strictly Horizontal (Left & Right only)
  * - Speed: Normal ground speed (1.0x BASE_GROUND_SPEED)
  */

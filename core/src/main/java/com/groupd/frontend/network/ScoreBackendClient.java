@@ -18,7 +18,7 @@ public class ScoreBackendClient {
     }
 
     public ScoreBackendClient() {
-        this(System.getProperty("kliwan.backend.url", GameConfig.DEFAULT_BACKEND_URL));
+        this(System.getProperty("kliwon.backend.url", GameConfig.DEFAULT_BACKEND_URL));
     }
 
     public ScoreBackendClient(String baseUrl) {
@@ -49,7 +49,7 @@ public class ScoreBackendClient {
             request.setHeader("Authorization", "Bearer " + authToken);
         }
 
-        String safeUser = username == null ? "guest" : username.replace("\"", "");
+        String safeUser = escapeJsonString(username == null ? "guest" : username);
         String jsonBody = "{\"username\":\"" + safeUser + "\",\"score\":" + score
             + ",\"stageReached\":" + stageReached + "}";
         request.setContent(jsonBody);
@@ -80,5 +80,46 @@ public class ScoreBackendClient {
                 }
             }
         });
+    }
+
+    public static String escapeJsonString(String input) {
+        if (input == null) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(input.length() + 8);
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            switch (c) {
+                case '\\':
+                    sb.append("\\\\");
+                    break;
+                case '"':
+                    sb.append("\\\"");
+                    break;
+                case '\b':
+                    sb.append("\\b");
+                    break;
+                case '\f':
+                    sb.append("\\f");
+                    break;
+                case '\n':
+                    sb.append("\\n");
+                    break;
+                case '\r':
+                    sb.append("\\r");
+                    break;
+                case '\t':
+                    sb.append("\\t");
+                    break;
+                default:
+                    if (c < 0x20) {
+                        sb.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        sb.append(c);
+                    }
+                    break;
+            }
+        }
+        return sb.toString();
     }
 }

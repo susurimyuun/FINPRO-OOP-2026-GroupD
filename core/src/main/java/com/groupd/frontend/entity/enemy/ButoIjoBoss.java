@@ -1,47 +1,49 @@
 package com.groupd.frontend.entity.enemy;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.MathUtils;
 import com.groupd.frontend.config.GameConfig;
+import com.groupd.frontend.entity.enemy.movement.BossEnrageMovementStrategy;
 import com.groupd.frontend.entity.enemy.movement.HorizontalMovementStrategy;
+import com.groupd.frontend.entity.player.Player;
 import com.groupd.frontend.observer.GameEvent;
 import com.groupd.frontend.observer.GameEventBus;
 
 /**
  * Final Boss (Stage 4): Buto Ijo — Indonesian Folklore Emerald Giant.
- * - 3 Phases, each with 50 HP (150 total HP):
- *     Phase 1: 50 HP, attacks player every 12.5 seconds
- *     Phase 2: 50 HP, attacks player every  8.5 seconds
- *     Phase 3: 50 HP, attacks player every  6.5 seconds
- * - Balanced so players never get stuck:
- *     - Fair attack damage (20 HP per hit -> player survives 4 hits)
- *     - Phase transitions stagger Buto Ijo and reset the hit timer to the new phase timer
- *     - Triggers shootable Sacred Revolver (2x DMG) drops at every 25 HP milestone
+ * Features 3 escalating phases (50 HP each), dash/feint movement escalation,
+ * periodic Sacred Revolver drops, and an interruptible charge stagger mechanic
+ * in Phases 2 & 3.
  */
 public class ButoIjoBoss extends GroundEnemy {
     private int currentPhase;
     private int nextDropThreshold;
     private boolean pendingWeaponDrop;
+    private int chargeInterruptHits;
+    private float staggerFlashTimer;
 
     public ButoIjoBoss(float startCenterX, float startCenterY, HorizontalMovementStrategy strategy, Texture texture) {
         super(
-            EnemyType.BOSS_BUTO_IJO,
-            GameConfig.BOSS_TOTAL_HP,
-            GameConfig.BOSS_PHASE1_HIT_TIMER,
-            GameConfig.BOSS_PHASE1_SPEED / GameConfig.BASE_GROUND_SPEED,
-            GameConfig.BOSS_ATTACK_DAMAGE,
-            GameConfig.BOSS_SCORE,
-            GameConfig.BOSS_WIDTH,
-            GameConfig.BOSS_HEIGHT,
-            startCenterX,
-            startCenterY,
-            strategy,
-            texture
-        );
+                EnemyType.BOSS_BUTO_IJO,
+                GameConfig.BOSS_TOTAL_HP,
+                GameConfig.BOSS_PHASE1_HIT_TIMER,
+                GameConfig.BOSS_PHASE1_SPEED / GameConfig.BASE_GROUND_SPEED,
+                GameConfig.BOSS_ATTACK_DAMAGE,
+                GameConfig.BOSS_SCORE,
+                GameConfig.BOSS_WIDTH,
+                GameConfig.BOSS_HEIGHT,
+                startCenterX,
+                startCenterY,
+                strategy,
+                texture);
         this.currentPhase = 1;
-        this.nextDropThreshold = GameConfig.BOSS_TOTAL_HP - GameConfig.BOSS_DROP_HP_STEP; // 125
+        this.nextDropThreshold = GameConfig.BOSS_TOTAL_HP - GameConfig.BOSS_DROP_HP_STEP;
         this.pendingWeaponDrop = false;
+        this.chargeInterruptHits = 0;
+        this.staggerFlashTimer = 0f;
     }
 
     @Override
@@ -50,12 +52,25 @@ public class ButoIjoBoss extends GroundEnemy {
     }
 
     @Override
+    public void update(float delta, Player player) {
+        if (staggerFlashTimer > 0f && delta > 0f) {
+            staggerFlashTimer = Math.max(0f, staggerFlashTimer - delta);
+        }
+        super.update(delta, player);
+    }
+
+    @Override
+    public void attackPlayer(Player player) {
+        this.chargeInterruptHits = 0;
+        super.attackPlayer(player);
+    }
+
+    @Override
     protected void onDamaged(int damage, int previousHp, int newHp) {
         if (newHp <= 0) {
             return;
         }
 
-        // Trigger balanced power-weapon drop every 25 HP lost (125, 100, 75, 50, 25)
         while (nextDropThreshold > 0 && newHp <= nextDropThreshold) {
             pendingWeaponDrop = true;
             nextDropThreshold -= GameConfig.BOSS_DROP_HP_STEP;
@@ -66,6 +81,18 @@ public class ButoIjoBoss extends GroundEnemy {
             currentPhase = targetPhase;
             applyPhaseBehavior(currentPhase);
             GameEventBus.getInstance().publish(GameEvent.BOSS_PHASE_CHANGED, this);
+            return;
+        }
+
+        // Phase 2 & 3 interruptible charge: landing rapid shots in the final 2.2s staggers Buto Ijo
+        if (isChargingStrike()) {
+            chargeInterruptHits++;
+            if (chargeInterruptHits >= GameConfig.BOSS_STAGGER_HITS_REQUIRED) {
+                chargeInterruptHits = 0;
+                staggerFlashTimer = 0.60f;
+                addHitTimerBonus(GameConfig.BOSS_STAGGER_PUSHBACK);
+                GameEventBus.getInstance().publish(GameEvent.BOSS_STAGGERED, this);
+            }
         }
     }
 
@@ -91,15 +118,21 @@ public class ButoIjoBoss extends GroundEnemy {
             setMaxHitTimer(GameConfig.BOSS_PHASE1_HIT_TIMER);
             setSpeedMultiplier(GameConfig.BOSS_PHASE1_SPEED / GameConfig.BASE_GROUND_SPEED);
         }
-        // Fair stagger on phase transition: resets attack countdown to the new phase's full timer
+        this.chargeInterruptHits = 0;
+        if (getMovementStrategy() instanceof BossEnrageMovementStrategy) {
+            ((BossEnrageMovementStrategy) getMovementStrategy()).setPhase(phase);
+        }
         resetHitTimer();
         clampInsideZone();
     }
 
-    /**
-     * Polled by GameplayScreen when the boss crosses a 25-HP threshold to spawn
-     * a shootable Sacred Revolver (2x DMG) pickup so the boss fight stays engaging and balanced.
-     */
+    public boolean isChargingStrike() {
+        return currentPhase >= 2 && !isDead() && getCurrentHitTimer() <= GameConfig.BOSS_STAGGER_WINDOW;
+    }
+
+    public int getChargeInterruptHits() { return chargeInterruptHits; }
+    public int getChargeInterruptRequired() { return GameConfig.BOSS_STAGGER_HITS_REQUIRED; }
+
     public boolean pollPendingWeaponDrop() {
         if (pendingWeaponDrop) {
             pendingWeaponDrop = false;
@@ -108,21 +141,10 @@ public class ButoIjoBoss extends GroundEnemy {
         return false;
     }
 
-    public int getCurrentPhase() {
-        return currentPhase;
-    }
+    public int getCurrentPhase() { return currentPhase; }
+    public int getTotalPhases() { return GameConfig.BOSS_PHASES; }
+    public int getPhaseMaxHp() { return GameConfig.BOSS_HP_PER_PHASE; }
 
-    public int getTotalPhases() {
-        return GameConfig.BOSS_PHASES;
-    }
-
-    public int getPhaseMaxHp() {
-        return GameConfig.BOSS_HP_PER_PHASE;
-    }
-
-    /**
-     * Returns remaining HP inside the active phase [0..50].
-     */
     public int getCurrentPhaseHp() {
         int hp = getCurrentHp();
         if (hp <= 0) {
@@ -144,18 +166,24 @@ public class ButoIjoBoss extends GroundEnemy {
             return;
         }
 
-        // Phase enrage aura behind Buto Ijo (Phase 2 = fiery orange, Phase 3 = blazing crimson)
-        if (warningRingTex != null && currentPhase >= 2) {
+        if (warningRingTex != null && (currentPhase >= 2 || staggerFlashTimer > 0f)) {
             float w = getScaledWidth();
             float h = getScaledHeight();
-            float pulse = 0.65f + 0.35f * (float) Math.sin(getPulseTime() * (currentPhase == 3 ? 14f : 8f));
-            float auraSize = Math.max(w, h) * (currentPhase == 3 ? 1.24f : 1.14f);
-            if (currentPhase == 2) {
-                batch.setColor(1.0f, 0.55f, 0.12f, 0.45f * pulse);
+            float pulse = 0.65f + 0.35f * MathUtils.sin(getPulseTime() * (currentPhase == 3 ? 16f : 9f));
+            float auraSize = Math.max(w, h) * (isChargingStrike() ? 1.40f : (currentPhase == 3 ? 1.28f : 1.18f));
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+            if (staggerFlashTimer > 0f) {
+                batch.setColor(0.35f, 0.96f, 1.0f, 0.85f * (staggerFlashTimer / 0.60f));
+            } else if (isChargingStrike()) {
+                batch.setColor(1.0f, 0.82f, 0.16f, 0.78f * pulse);
+            } else if (currentPhase == 2) {
+                batch.setColor(1.0f, 0.55f, 0.12f, 0.52f * pulse);
             } else {
-                batch.setColor(1.0f, 0.12f, 0.15f, 0.65f * pulse);
+                batch.setColor(1.0f, 0.14f, 0.16f, 0.72f * pulse);
             }
-            batch.draw(warningRingTex, getCenterX() - auraSize * 0.5f, getCenterY() - auraSize * 0.5f, auraSize, auraSize);
+            batch.draw(warningRingTex, getCenterX() - auraSize * 0.5f, getCenterY() - auraSize * 0.5f, auraSize,
+                    auraSize);
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
             batch.setColor(Color.WHITE);
         }
 

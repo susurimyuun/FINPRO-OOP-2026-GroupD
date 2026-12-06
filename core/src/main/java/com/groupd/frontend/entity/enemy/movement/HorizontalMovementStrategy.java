@@ -40,6 +40,10 @@ public class HorizontalMovementStrategy implements MovementStrategy {
         return direction;
     }
 
+    protected void reverseDirection() {
+        this.direction = -this.direction;
+    }
+
     @Override
     public String getPatternName() {
         return "HORIZONTAL";

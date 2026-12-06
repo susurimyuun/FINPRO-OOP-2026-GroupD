@@ -1,10 +1,12 @@
 package com.groupd.frontend.entity.item;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.groupd.frontend.config.GameConfig;
 import com.groupd.frontend.entity.player.Player;
@@ -12,8 +14,6 @@ import com.groupd.frontend.entity.player.Weapon;
 
 /**
  * A glowing shootable weapon pickup dropped randomly (10% chance) by defeated enemies.
- * The player MUST shoot this pickup with Left Click to equip its temporary power weapon
- * for 5 seconds (8 bullets, 2 damage per shot).
  */
 public class WeaponDrop {
     private final float centerX;
@@ -37,7 +37,6 @@ public class WeaponDrop {
             float dropLifetimeSeconds,
             Texture texture) {
         this.size = GameConfig.WEAPON_DROP_SIZE;
-        // Clamp spawn coordinates comfortably inside playable viewport away from HUD bars
         this.centerX = Math.max(60f, Math.min(GameConfig.WORLD_WIDTH - 60f, spawnX));
         this.baseCenterY = Math.max(92f, Math.min(615f, spawnY));
         this.weaponToGrant = weaponToGrant;
@@ -59,7 +58,7 @@ public class WeaponDrop {
     }
 
     public float getRenderCenterY() {
-        return baseCenterY + (float) Math.sin(age * 5.0f) * 6f;
+        return baseCenterY + MathUtils.sin(age * 2.6f) * 3.0f;
     }
 
     public Rectangle getBounds() {
@@ -72,10 +71,6 @@ public class WeaponDrop {
         return isActive() && getBounds().contains(worldX, worldY);
     }
 
-    /**
-     * Triggered when the player shoots this weapon drop.
-     * Equips the dropped special weapon for its limited active duration (5s).
-     */
     public boolean collectBy(Player player) {
         if (!isActive() || player == null || player.isDead()) {
             return false;
@@ -90,7 +85,6 @@ public class WeaponDrop {
             return;
         }
 
-        // Blink warning during the final 1.5s before disappearing
         if (lifetimeRemaining <= 1.5f) {
             if (((int) (age * 12f)) % 2 == 0) {
                 return;
@@ -98,12 +92,14 @@ public class WeaponDrop {
         }
 
         float y = getRenderCenterY();
-        float pulse = 1.0f + 0.08f * (float) Math.sin(age * 7f);
+        float pulse = 1.0f + 0.025f * MathUtils.sin(age * 3.8f);
 
         if (goldRingTex != null) {
-            float ringSize = size * 1.38f * pulse;
-            batch.setColor(1f, 0.85f, 0.25f, 0.78f);
+            float ringSize = size * 1.44f * pulse;
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+            batch.setColor(1f, 0.85f, 0.25f, 0.82f);
             batch.draw(goldRingTex, centerX - ringSize * 0.5f, y - ringSize * 0.5f, ringSize, ringSize);
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         }
 
         float drawSize = size * pulse;
@@ -119,35 +115,12 @@ public class WeaponDrop {
         }
     }
 
-    public boolean isActive() {
-        return !collected && lifetimeRemaining > 0f;
-    }
-
-    public boolean isCollected() {
-        return collected;
-    }
-
-    public boolean isExpired() {
-        return lifetimeRemaining <= 0f;
-    }
-
-    public float getCenterX() {
-        return centerX;
-    }
-
-    public float getBaseCenterY() {
-        return baseCenterY;
-    }
-
-    public float getLifetimeRemaining() {
-        return lifetimeRemaining;
-    }
-
-    public Weapon getWeaponToGrant() {
-        return weaponToGrant;
-    }
-
-    public float getActiveDurationSeconds() {
-        return activeDurationSeconds;
-    }
+    public boolean isActive() { return !collected && lifetimeRemaining > 0f; }
+    public boolean isCollected() { return collected; }
+    public boolean isExpired() { return lifetimeRemaining <= 0f; }
+    public float getCenterX() { return centerX; }
+    public float getBaseCenterY() { return baseCenterY; }
+    public float getLifetimeRemaining() { return lifetimeRemaining; }
+    public Weapon getWeaponToGrant() { return weaponToGrant; }
+    public float getActiveDurationSeconds() { return activeDurationSeconds; }
 }

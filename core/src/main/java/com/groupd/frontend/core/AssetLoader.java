@@ -1,15 +1,19 @@
 package com.groupd.frontend.core;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Cursor;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 /**
- * Singleton AssetLoader that loads KLIWAN folklore sprites, backdrops, UI
- * textures, and sound effects from external assets alongside scaled BitmapFonts.
+ * Singleton AssetLoader that loads KLIWON folklore sprites, backdrops, UI
+ * textures, custom mipmapped BitmapFont atlas, procedural visual effects,
+ * sound effects, and looping Pelog-inspired night/boss BGM.
  */
 public class AssetLoader {
     private static AssetLoader instance;
@@ -34,7 +38,12 @@ public class AssetLoader {
     private Texture warningRingTex;
     private Texture goldRingTex;
     private Texture weaponDropTex;
+    private Texture holyTalismanTex;
+    private Texture spiritBellTex;
 
+    private Texture displayFontAtlasTex;
+    private Texture monoFontAtlasTex;
+    private boolean usingCustomFont;
     private BitmapFont titleFont;
     private BitmapFont headingFont;
     private BitmapFont bodyFont;
@@ -46,8 +55,23 @@ public class AssetLoader {
     private Sound playerHit1Sound;
     private Sound playerHit2Sound;
     private Sound playerDeadSound;
+    private Sound reloadSound;
+    private Sound emptyClickSound;
+    private Sound countdownTickSound;
+    private Sound countdownGoSound;
+    private Sound pickupDropSound;
+    private Sound pickupEquipSound;
+    private Sound bossRoarSound;
+    private Sound bossStaggerSound;
+    private Sound uiClickSound;
+
+    private Music bgmMainMenuMusic;
+    private Music bgmNightMusic;
+    private Music bgmBossMusic;
+    private Music stageClearMusic;
 
     private Cursor blankCursor;
+    private VisualEffectsAssets vfxAssets;
 
     private AssetLoader() {
         this.initialized = false;
@@ -66,14 +90,14 @@ public class AssetLoader {
         }
 
         whitePixel = loadTexture("sprites/ui/white_pixel.png", false);
-        skyBackdrop = loadTexture("sprites/backdrops/sky.png", true);
-        groundBackdrop = loadTexture("sprites/backdrops/ground.png", true);
+        skyBackdrop = loadTexture("sprites/backdrops/sky.png", false);
+        groundBackdrop = loadTexture("sprites/backdrops/ground.png", false);
 
-        flyingNormalTex = loadTexture("sprites/enemies/flying_normal.png", true);
-        flyingGlassCannonTex = loadTexture("sprites/enemies/flying_glasscannon.png", true);
-        groundNormalTex = loadTexture("sprites/enemies/ground_normal.png", true);
-        groundTankTex = loadTexture("sprites/enemies/ground_tank.png", true);
-        butoIjoTex = loadTexture("sprites/enemies/buto_ijo.png", true);
+        flyingNormalTex = loadTexture("sprites/enemies/flying_normal.png", false);
+        flyingGlassCannonTex = loadTexture("sprites/enemies/flying_glasscannon.png", false);
+        groundNormalTex = loadTexture("sprites/enemies/ground_normal.png", false);
+        groundTankTex = loadTexture("sprites/enemies/ground_tank.png", false);
+        butoIjoTex = loadTexture("sprites/enemies/buto_ijo.png", false);
 
         crosshairTex = loadTexture("sprites/ui/crosshair.png", true);
         bulletFullTex = loadTexture("sprites/ui/bullet_full.png", false);
@@ -82,12 +106,11 @@ public class AssetLoader {
         heartTex = loadTexture("sprites/ui/heart.png", false);
         warningRingTex = loadTexture("sprites/ui/warning_ring.png", true);
         goldRingTex = loadTexture("sprites/ui/gold_ring.png", true);
-        weaponDropTex = loadTexture("sprites/items/weapon_drop.png", true);
+        weaponDropTex = loadTexture("sprites/items/weapon_drop.png", false);
+        holyTalismanTex = loadOptionalTexture("sprites/items/holy_talisman.png", false);
+        spiritBellTex = loadOptionalTexture("sprites/items/spirit_bell.png", false);
 
-        titleFont = createScaledFont(3.2f);
-        headingFont = createScaledFont(1.9f);
-        bodyFont = createScaledFont(1.35f);
-        smallFont = createScaledFont(1.05f);
+        loadFonts();
 
         shootSound = loadSound("sfx/shoot.wav");
         monsterHitSound = loadSound("sfx/monster_hit.wav");
@@ -95,10 +118,73 @@ public class AssetLoader {
         playerHit1Sound = loadSound("sfx/player_hit1.wav");
         playerHit2Sound = loadSound("sfx/hit2.wav");
         playerDeadSound = loadSound("sfx/player_dead.wav");
+        reloadSound = loadOptionalSound("sfx/reload.wav");
+        emptyClickSound = loadOptionalSound("sfx/empty_click.wav");
+        countdownTickSound = loadOptionalSound("sfx/countdown_tick.wav");
+        countdownGoSound = loadOptionalSound("sfx/countdown_go.wav");
+        pickupDropSound = loadOptionalSound("sfx/pickup_drop.wav");
+        pickupEquipSound = loadOptionalSound("sfx/pickup_equip.wav");
+        bossRoarSound = loadOptionalSound("sfx/boss_roar.wav");
+        bossStaggerSound = loadOptionalSound("sfx/boss_stagger.wav");
+        uiClickSound = loadOptionalSound("sfx/ui_click.wav");
+
+        bgmMainMenuMusic = loadOptionalMusic("sfx/bgm_main_menu.wav");
+        bgmNightMusic = loadOptionalMusic("sfx/bgm_night.wav");
+        bgmBossMusic = loadOptionalMusic("sfx/bgm_boss.wav");
+        stageClearMusic = loadOptionalMusic("sfx/stage_clear.wav");
 
         blankCursor = createBlankCursor();
+        vfxAssets = new VisualEffectsAssets();
 
         initialized = true;
+    }
+
+    private void loadFonts() {
+        FileHandle jollyFnt = Gdx.files.internal("fonts/jolly_lodger.fnt");
+        FileHandle jollyPng = Gdx.files.internal("fonts/jolly_lodger.png");
+        FileHandle monoFnt = Gdx.files.internal("fonts/ibm_plex_mono.fnt");
+        FileHandle monoPng = Gdx.files.internal("fonts/ibm_plex_mono.png");
+
+        boolean hasJolly = jollyFnt.exists() && jollyPng.exists();
+        boolean hasMono = monoFnt.exists() && monoPng.exists();
+        usingCustomFont = hasJolly || hasMono;
+
+        if (hasJolly) {
+            displayFontAtlasTex = new Texture(jollyPng, true);
+            displayFontAtlasTex.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+            TextureRegion jollyRegion = new TextureRegion(displayFontAtlasTex);
+            titleFont = createCustomFont(jollyFnt, jollyRegion, 0.86f);
+            headingFont = createCustomFont(jollyFnt, jollyRegion, 0.50f);
+        } else {
+            titleFont = createFallbackFont(3.2f);
+            headingFont = createFallbackFont(1.9f);
+        }
+
+        if (hasMono) {
+            monoFontAtlasTex = new Texture(monoPng, true);
+            monoFontAtlasTex.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+            TextureRegion monoRegion = new TextureRegion(monoFontAtlasTex);
+            bodyFont = createCustomFont(monoFnt, monoRegion, 0.45f);
+            smallFont = createCustomFont(monoFnt, monoRegion, 0.35f);
+        } else {
+            bodyFont = createFallbackFont(1.35f);
+            smallFont = createFallbackFont(1.05f);
+        }
+    }
+
+    private BitmapFont createCustomFont(FileHandle fntFile, TextureRegion region, float scale) {
+        BitmapFont font = new BitmapFont(fntFile, region, false);
+        font.setOwnsTexture(false);
+        font.setUseIntegerPositions(false);
+        font.getData().setScale(scale);
+        return font;
+    }
+
+    private BitmapFont createFallbackFont(float scale) {
+        BitmapFont font = new BitmapFont();
+        font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        font.getData().setScale(scale);
+        return font;
     }
 
     private Cursor createBlankCursor() {
@@ -112,21 +198,35 @@ public class AssetLoader {
 
     private Texture loadTexture(String internalPath, boolean linearFilter) {
         Texture tex = new Texture(Gdx.files.internal(internalPath));
-        if (linearFilter) {
-            tex.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        }
+        Texture.TextureFilter filter = linearFilter
+                ? Texture.TextureFilter.Linear
+                : Texture.TextureFilter.Nearest;
+        tex.setFilter(filter, filter);
         return tex;
+    }
+
+    private Texture loadOptionalTexture(String internalPath, boolean linearFilter) {
+        FileHandle handle = Gdx.files.internal(internalPath);
+        return handle.exists() ? loadTexture(internalPath, linearFilter) : null;
     }
 
     private Sound loadSound(String internalPath) {
         return Gdx.audio.newSound(Gdx.files.internal(internalPath));
     }
 
-    private BitmapFont createScaledFont(float scale) {
-        BitmapFont font = new BitmapFont();
-        font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        font.getData().setScale(scale);
-        return font;
+    private Sound loadOptionalSound(String internalPath) {
+        FileHandle handle = Gdx.files.internal(internalPath);
+        return handle.exists() ? Gdx.audio.newSound(handle) : null;
+    }
+
+    private Music loadOptionalMusic(String internalPath) {
+        FileHandle handle = Gdx.files.internal(internalPath);
+        if (!handle.exists()) {
+            return null;
+        }
+        Music music = Gdx.audio.newMusic(handle);
+        music.setLooping(true);
+        return music;
     }
 
     public Texture getWhitePixel() { return whitePixel; }
@@ -145,11 +245,14 @@ public class AssetLoader {
     public Texture getWarningRingTex() { return warningRingTex; }
     public Texture getGoldRingTex() { return goldRingTex; }
     public Texture getWeaponDropTex() { return weaponDropTex; }
+    public Texture getHolyTalismanTex() { return holyTalismanTex; }
+    public Texture getSpiritBellTex() { return spiritBellTex; }
 
     public BitmapFont getTitleFont() { return titleFont; }
     public BitmapFont getHeadingFont() { return headingFont; }
     public BitmapFont getBodyFont() { return bodyFont; }
     public BitmapFont getSmallFont() { return smallFont; }
+    public boolean isUsingCustomFont() { return usingCustomFont; }
 
     public Sound getShootSound() { return shootSound; }
     public Sound getMonsterHitSound() { return monsterHitSound; }
@@ -157,45 +260,77 @@ public class AssetLoader {
     public Sound getPlayerHit1Sound() { return playerHit1Sound; }
     public Sound getPlayerHit2Sound() { return playerHit2Sound; }
     public Sound getPlayerDeadSound() { return playerDeadSound; }
+    public Sound getReloadSound() { return reloadSound; }
+    public Sound getEmptyClickSound() { return emptyClickSound; }
+    public Sound getCountdownTickSound() { return countdownTickSound; }
+    public Sound getCountdownGoSound() { return countdownGoSound; }
+    public Sound getPickupDropSound() { return pickupDropSound; }
+    public Sound getPickupEquipSound() { return pickupEquipSound; }
+    public Sound getBossRoarSound() { return bossRoarSound; }
+    public Sound getBossStaggerSound() { return bossStaggerSound; }
+    public Sound getUiClickSound() { return uiClickSound; }
+
+    public Music getBgmMainMenuMusic() { return bgmMainMenuMusic; }
+    public Music getBgmNightMusic() { return bgmNightMusic; }
+    public Music getBgmBossMusic() { return bgmBossMusic; }
+    public Music getStageClearMusic() { return stageClearMusic; }
 
     public Cursor getBlankCursor() { return blankCursor; }
+    public VisualEffectsAssets getVfxAssets() { return vfxAssets; }
 
     public void dispose() {
         if (!initialized) {
             return;
         }
-        safeDispose(whitePixel);
-        safeDispose(skyBackdrop);
-        safeDispose(groundBackdrop);
-        safeDispose(flyingNormalTex);
-        safeDispose(flyingGlassCannonTex);
-        safeDispose(groundNormalTex);
-        safeDispose(groundTankTex);
-        safeDispose(butoIjoTex);
-        safeDispose(crosshairTex);
-        safeDispose(bulletFullTex);
-        safeDispose(specialBulletFullTex);
-        safeDispose(bulletEmptyTex);
-        safeDispose(heartTex);
-        safeDispose(warningRingTex);
-        safeDispose(goldRingTex);
-        safeDispose(weaponDropTex);
+        safeDispose(whitePixel); whitePixel = null;
+        safeDispose(skyBackdrop); skyBackdrop = null;
+        safeDispose(groundBackdrop); groundBackdrop = null;
+        safeDispose(flyingNormalTex); flyingNormalTex = null;
+        safeDispose(flyingGlassCannonTex); flyingGlassCannonTex = null;
+        safeDispose(groundNormalTex); groundNormalTex = null;
+        safeDispose(groundTankTex); groundTankTex = null;
+        safeDispose(butoIjoTex); butoIjoTex = null;
+        safeDispose(crosshairTex); crosshairTex = null;
+        safeDispose(bulletFullTex); bulletFullTex = null;
+        safeDispose(specialBulletFullTex); specialBulletFullTex = null;
+        safeDispose(bulletEmptyTex); bulletEmptyTex = null;
+        safeDispose(heartTex); heartTex = null;
+        safeDispose(warningRingTex); warningRingTex = null;
+        safeDispose(goldRingTex); goldRingTex = null;
+        safeDispose(weaponDropTex); weaponDropTex = null;
+        safeDispose(holyTalismanTex); holyTalismanTex = null;
+        safeDispose(spiritBellTex); spiritBellTex = null;
 
-        if (titleFont != null) titleFont.dispose();
-        if (headingFont != null) headingFont.dispose();
-        if (bodyFont != null) bodyFont.dispose();
-        if (smallFont != null) smallFont.dispose();
+        if (titleFont != null) { titleFont.dispose(); titleFont = null; }
+        if (headingFont != null) { headingFont.dispose(); headingFont = null; }
+        if (bodyFont != null) { bodyFont.dispose(); bodyFont = null; }
+        if (smallFont != null) { smallFont.dispose(); smallFont = null; }
+        safeDispose(displayFontAtlasTex); displayFontAtlasTex = null;
+        safeDispose(monoFontAtlasTex); monoFontAtlasTex = null;
 
-        safeDispose(shootSound);
-        safeDispose(monsterHitSound);
-        safeDispose(monsterDeadSound);
-        safeDispose(playerHit1Sound);
-        safeDispose(playerHit2Sound);
-        safeDispose(playerDeadSound);
+        safeDispose(shootSound); shootSound = null;
+        safeDispose(monsterHitSound); monsterHitSound = null;
+        safeDispose(monsterDeadSound); monsterDeadSound = null;
+        safeDispose(playerHit1Sound); playerHit1Sound = null;
+        safeDispose(playerHit2Sound); playerHit2Sound = null;
+        safeDispose(playerDeadSound); playerDeadSound = null;
+        safeDispose(reloadSound); reloadSound = null;
+        safeDispose(emptyClickSound); emptyClickSound = null;
+        safeDispose(countdownTickSound); countdownTickSound = null;
+        safeDispose(countdownGoSound); countdownGoSound = null;
+        safeDispose(pickupDropSound); pickupDropSound = null;
+        safeDispose(pickupEquipSound); pickupEquipSound = null;
+        safeDispose(bossRoarSound); bossRoarSound = null;
+        safeDispose(bossStaggerSound); bossStaggerSound = null;
+        safeDispose(uiClickSound); uiClickSound = null;
 
-        if (blankCursor != null) {
-            blankCursor.dispose();
-        }
+        safeDispose(bgmMainMenuMusic); bgmMainMenuMusic = null;
+        safeDispose(bgmNightMusic); bgmNightMusic = null;
+        safeDispose(bgmBossMusic); bgmBossMusic = null;
+        safeDispose(stageClearMusic); stageClearMusic = null;
+
+        if (blankCursor != null) { blankCursor.dispose(); blankCursor = null; }
+        if (vfxAssets != null) { vfxAssets.dispose(); vfxAssets = null; }
 
         initialized = false;
     }
@@ -209,6 +344,13 @@ public class AssetLoader {
     private void safeDispose(Sound sound) {
         if (sound != null) {
             sound.dispose();
+        }
+    }
+
+    private void safeDispose(Music music) {
+        if (music != null) {
+            music.stop();
+            music.dispose();
         }
     }
 }

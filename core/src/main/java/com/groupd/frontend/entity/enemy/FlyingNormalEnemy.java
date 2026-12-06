@@ -8,7 +8,7 @@ import com.groupd.frontend.entity.enemy.movement.MovementStrategy;
  * Flying Normal Enemy (Kuntilanak):
  * - Zone: Air only
  * - HP: 3 shots
- * - Hit Timer: 3.0 seconds
+ * - Hit Timer: 2.5 seconds
  * - Pattern: Purely Horizontal OR Purely Vertical
  * - Speed: Normal flying speed (1.0x BASE_AIR_SPEED)
  */

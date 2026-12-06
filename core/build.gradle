@@ -12,7 +12,7 @@ dependencies {
 tasks.register('verifyMechanics', JavaExec) {
   dependsOn 'compileTestJava'
   group = 'verification'
-  description = 'Runs automated behavioral verification for KLIWAN mechanics.'
+  description = 'Runs automated behavioral verification for KLIWON mechanics.'
   classpath = sourceSets.test.runtimeClasspath
   mainClass.set('com.groupd.frontend.GameVerificationRunner')
 }

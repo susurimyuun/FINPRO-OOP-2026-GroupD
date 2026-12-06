@@ -1,7 +1,7 @@
 package com.groupd.frontend.entity.enemy;
 
 /**
- * Enemy archetypes in KLIWAN (4 regular enemy types + Final Boss Buto Ijo).
+ * Enemy archetypes in KLIWON (4 regular enemy types + Final Boss Buto Ijo).
  */
 public enum EnemyType {
     FLYING_NORMAL(true, false, false),

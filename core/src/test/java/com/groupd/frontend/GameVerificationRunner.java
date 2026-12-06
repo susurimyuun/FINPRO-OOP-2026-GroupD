@@ -2,6 +2,8 @@ package com.groupd.frontend;
 
 import com.badlogic.gdx.math.Rectangle;
 import com.groupd.frontend.config.GameConfig;
+import com.groupd.frontend.core.ComboTracker;
+import com.groupd.frontend.core.GameManager;
 import com.groupd.frontend.core.SaveManager;
 import com.groupd.frontend.core.SaveStorage;
 import com.groupd.frontend.entity.enemy.ButoIjoBoss;
@@ -11,17 +13,23 @@ import com.groupd.frontend.entity.enemy.FlyingGlassCannonEnemy;
 import com.groupd.frontend.entity.enemy.FlyingNormalEnemy;
 import com.groupd.frontend.entity.enemy.GroundNormalEnemy;
 import com.groupd.frontend.entity.enemy.GroundTankEnemy;
+import com.groupd.frontend.entity.enemy.movement.BossEnrageMovementStrategy;
+import com.groupd.frontend.entity.enemy.movement.HoppingHorizontalStrategy;
 import com.groupd.frontend.entity.enemy.movement.HorizontalMovementStrategy;
+import com.groupd.frontend.entity.enemy.movement.SineWaveHorizontalStrategy;
 import com.groupd.frontend.entity.enemy.movement.VerticalMovementStrategy;
+import com.groupd.frontend.entity.item.TacticalPickup;
 import com.groupd.frontend.entity.item.WeaponDrop;
 import com.groupd.frontend.entity.player.Player;
 import com.groupd.frontend.entity.player.SacredRevolverWeapon;
 import com.groupd.frontend.entity.player.Weapon;
 import com.groupd.frontend.factory.EnemyFactory;
 import com.groupd.frontend.factory.StageWaveGenerator;
+import com.groupd.frontend.factory.TacticalPickupFactory;
 import com.groupd.frontend.factory.WeaponDropFactory;
 import com.groupd.frontend.input.ReloadCommand;
 import com.groupd.frontend.input.ShootCommand;
+import com.groupd.frontend.network.ScoreBackendClient;
 import com.groupd.frontend.observer.GameEvent;
 import com.groupd.frontend.observer.GameEventBus;
 import com.groupd.frontend.observer.GameObserver;
@@ -33,17 +41,17 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * Automated zero-dependency behavioral test suite verifying every single
- * requirement of KLIWAN:
+ * Automated zero-dependency behavioral test suite verifying core
+ * requirements of KLIWON:
  * - 4 Enemy specs (HP, Hit Timer, Speed ratios, Movement patterns)
- * - Strict Air vs. Ground zone clamping (never cross boundaries even at max
- * scale)
- * - Hit-timer pseudo-3D scaling approach & "Hit Player" damage -> Game Over
+ * - Strict Air vs. Ground zone clamping (never cross boundaries)
+ * - Consistent enemy sizing & "Hit Player" damage -> Game Over
  * - 15-bullet Weapon, Left-click shoot, 0.5s Auto-Reload, 0.5s Manual 'R' Reload &
- * full-ammo guard
- * - 3-Stage wave composition (Stage 1 normal only, Stage 2 mostly normal, Stage
- * 3 exact 3:1 ratio)
- * - Auto-save, Continue Last Stage, and New Game save overwrite
+ *   full-ammo guard
+ * - 4-Stage wave composition (Stage 1 normal only, Stage 2 mostly normal, Stage
+ *   3 exact 3:1 ratio, Stage 4 Buto Ijo 3-phase boss)
+ * - Auto-save, Continue Last Stage, New Game save overwrite, Memento rollback,
+ *   ComboTracker event ordering, and SnapshotArray EventBus resilience
  */
 public class GameVerificationRunner {
 
@@ -78,13 +86,35 @@ public class GameVerificationRunner {
         }
 
         @Override
+        public String getString(String key, String defaultValue) {
+            Object val = map.get(key);
+            return val instanceof String ? (String) val : defaultValue;
+        }
+
+        @Override
+        public void putString(String key, String value) {
+            map.put(key, value);
+        }
+
+        @Override
+        public float getFloat(String key, float defaultValue) {
+            Object val = map.get(key);
+            return val instanceof Float ? ((Float) val).floatValue() : defaultValue;
+        }
+
+        @Override
+        public void putFloat(String key, float value) {
+            map.put(key, Float.valueOf(value));
+        }
+
+        @Override
         public void flush() {
             // No-op in memory
         }
     }
 
     public static void main(String[] args) {
-        System.out.println("=== Running KLIWAN Automated Mechanics Verification ===");
+        System.out.println("=== Running KLIWON Automated Mechanics Verification ===");
 
         testEnemyStatsAndShotCounts();
         testStrictZoneSeparationAndMovement();
@@ -94,8 +124,10 @@ public class GameVerificationRunner {
         testSaveAutoSaveAndOverwrite();
         testDroppedSpecialWeaponBehavior();
         testStage4ButoIjoBoss();
+        testMementoRollbackComboAndSnapshotEventBus();
+        testNewStrategiesBossStaggerTacticalPickupsAndLeaderboard();
 
-        System.out.println("=== ALL 8 VERIFICATION SUITES PASSED SUCCESSFULLY ===");
+        System.out.println("=== ALL 10 VERIFICATION SUITES PASSED SUCCESSFULLY ===");
     }
 
     private static void testEnemyStatsAndShotCounts() {
@@ -569,6 +601,242 @@ public class GameVerificationRunner {
 
         GameEventBus.getInstance().clearObservers();
         System.out.println("[PASS] 8. Stage 4 Final Boss (Buto Ijo: 3 phases x 50 HP, 12.5s/8.5s/6.5s strikes, balanced drops) verified.");
+    }
+
+
+    private static void testMementoRollbackComboAndSnapshotEventBus() {
+        // 1. Verify Memento stage snapshot rollback closes the restart score-farming exploit
+        SaveManager.getInstance().setStorage(new InMemorySaveStorage());
+        GameManager gm = GameManager.getInstance();
+        gm.resetSession(1);
+        gm.addScore(500);
+        gm.recordKill();
+        gm.recordShotFired();
+        gm.recordShotHit();
+
+        // Enter Stage 2 -> snapshot captured
+        gm.captureStageSnapshot();
+        gm.addScore(900);
+        gm.recordKill();
+        gm.recordKill();
+        gm.recordShotFired();
+        assertEquals(1400, gm.getScore(), "Score before restart rollback");
+
+        // Player dies & restarts Stage 2 -> stats cleanly roll back to stage entry
+        gm.restoreStageSnapshot();
+        assertEquals(500, gm.getScore(), "Memento rollback must restore stage-entry score");
+        assertEquals(1, gm.getTotalKills(), "Memento rollback must restore stage-entry kills");
+        assertEquals(1, gm.getShotsFired(), "Memento rollback must restore stage-entry shotsFired");
+        assertEquals(1, gm.getShotsHit(), "Memento rollback must restore stage-entry shotsHit");
+
+        // 2. Verify ComboTracker multiplier thresholds and reset events
+        GameEventBus bus = GameEventBus.getInstance();
+        bus.clearObservers();
+        ComboTracker combo = new ComboTracker();
+        bus.subscribe(combo);
+
+        assertFloatEquals(1.0f, combo.getMultiplier(), 0.001f, "Initial multiplier must be 1.0x");
+        for (int i = 0; i < 5; i++) {
+            bus.publish(GameEvent.SHOT_HIT, null);
+        }
+        assertFloatEquals(1.5f, combo.getMultiplier(), 0.001f, "5-hit streak must grant 1.5x");
+        assertEquals(150, combo.applyMultiplier(100), "1.5x of 100 must be 150");
+
+        for (int i = 0; i < 5; i++) {
+            bus.publish(GameEvent.SHOT_HIT, null);
+        }
+        assertFloatEquals(2.0f, combo.getMultiplier(), 0.001f, "10-hit streak must grant 2.0x");
+
+        bus.publish(GameEvent.SHOT_MISSED, null);
+        assertEquals(0, combo.getStreak(), "SHOT_MISSED must reset combo streak");
+        assertEquals(10, combo.getBestStreak(), "Best streak must remain 10");
+
+        // 3. Verify SHOT_HIT fires before ENEMY_KILLED on a killing blow so ComboTracker applies the new tier
+        bus.clearObservers();
+        final ComboTracker killCombo = new ComboTracker();
+        final List<GameEvent> killOrder = new ArrayList<GameEvent>();
+        final int[] awardedOnKill = { 0 };
+        final boolean[] deadDuringShotHit = { false };
+        bus.subscribe(killCombo);
+        bus.subscribe(new GameObserver() {
+            @Override
+            public void onGameEvent(GameEvent event, Object payload) {
+                killOrder.add(event);
+                if (event == GameEvent.SHOT_HIT && payload instanceof Enemy) {
+                    deadDuringShotHit[0] = ((Enemy) payload).isDead();
+                } else if (event == GameEvent.ENEMY_KILLED && payload instanceof Enemy) {
+                    awardedOnKill[0] = killCombo.applyMultiplier(((Enemy) payload).getScoreValue());
+                }
+            }
+        });
+        // Prime streak to 4 hits, then deliver a 5th hit that kills a 100-point FlyingNormalEnemy
+        for (int i = 0; i < 4; i++) {
+            bus.publish(GameEvent.SHOT_HIT, null);
+        }
+        killOrder.clear();
+        FlyingNormalEnemy target = new FlyingNormalEnemy(500f, 500f, new HorizontalMovementStrategy(true), null);
+        target.takeShot(3); // Lethal single shot -> 5th hit -> must reach 1.5x before ENEMY_KILLED
+        assertEquals(2, killOrder.size(), "Lethal takeShot must emit SHOT_HIT then ENEMY_KILLED");
+        assertEquals(GameEvent.SHOT_HIT.name(), killOrder.get(0).name(), "SHOT_HIT must precede ENEMY_KILLED");
+        assertEquals(GameEvent.ENEMY_KILLED.name(), killOrder.get(1).name(), "ENEMY_KILLED must follow SHOT_HIT");
+        assertTrue(deadDuringShotHit[0], "Enemy must already report isDead() during lethal SHOT_HIT so AudioManager skips monster_hit");
+        assertEquals(150, awardedOnKill[0], "Killing blow on 5th consecutive hit must receive 1.5x multiplier (150)");
+
+        // 4. Verify SnapshotArray EventBus safely handles mid-dispatch unsubscribe and listener exceptions
+        bus.clearObservers();
+        final int[] calls = { 0 };
+        final GameObserver selfRemoving = new GameObserver() {
+            @Override
+            public void onGameEvent(GameEvent event, Object payload) {
+                calls[0]++;
+                GameEventBus.getInstance().unsubscribe(this);
+            }
+        };
+        bus.subscribe(selfRemoving);
+        bus.publish(GameEvent.STAGE_STARTED, 2);
+        bus.publish(GameEvent.STAGE_STARTED, 2);
+        assertEquals(1, calls[0], "Self-unsubscribing observer should only receive 1 event without exception");
+
+        final GameObserver throwingObserver = new GameObserver() {
+            @Override
+            public void onGameEvent(GameEvent event, Object payload) {
+                throw new RuntimeException("Simulated observer failure");
+            }
+        };
+        bus.subscribe(throwingObserver);
+        boolean caught = false;
+        try {
+            bus.publish(GameEvent.STAGE_STARTED, 2);
+        } catch (RuntimeException expected) {
+            caught = true;
+        }
+        assertTrue(caught, "Observer exception should propagate");
+        bus.unsubscribe(throwingObserver);
+        final int[] postErrorCalls = { 0 };
+        bus.subscribe(new GameObserver() {
+            @Override
+            public void onGameEvent(GameEvent event, Object payload) {
+                postErrorCalls[0]++;
+            }
+        });
+        bus.publish(GameEvent.STAGE_STARTED, 3);
+        assertEquals(1, postErrorCalls[0], "EventBus must remain usable after an observer throws");
+
+        // 5. Verify JSON escaping in ScoreBackendClient
+        String escaped = ScoreBackendClient.escapeJsonString("exorcist\\\"line1\nline2\t\\");
+        assertEquals("exorcist\\\\\\\"line1\\nline2\\t\\\\", escaped, "JSON string escaping");
+
+        // 6. Verify GameManager.commitBestScore persists best score explicitly
+        gm.resetSession(1);
+        gm.addScore(2500);
+        gm.commitBestScore();
+        assertEquals(2500, SaveManager.getInstance().getBestScore(), "commitBestScore must persist new best score");
+
+        bus.clearObservers();
+        System.out.println("[PASS] 9. Memento rollback, ComboTracker kill ordering, SnapshotArray EventBus, and JSON escaping verified.");
+    }
+
+    private static void testNewStrategiesBossStaggerTacticalPickupsAndLeaderboard() {
+        // 1. Verify HoppingHorizontalStrategy (Pocong), SineWaveHorizontalStrategy (Kuntilanak),
+        //    and BossEnrageMovementStrategy stay strictly inside their zones
+        Player dummy = new Player(10000, new Weapon());
+        GroundNormalEnemy pocong = new GroundNormalEnemy(400f, 180f, new HoppingHorizontalStrategy(true), null);
+        FlyingNormalEnemy kunti = new FlyingNormalEnemy(400f, 500f, new SineWaveHorizontalStrategy(false), null);
+        BossEnrageMovementStrategy bossStrat = new BossEnrageMovementStrategy(true);
+        ButoIjoBoss boss = new ButoIjoBoss(640f, 190f, bossStrat, null);
+
+        assertEquals("HORIZONTAL", pocong.getMovementStrategy().getPatternName(), "Pocong hop reports HORIZONTAL");
+        assertEquals("HORIZONTAL", kunti.getMovementStrategy().getPatternName(), "Kuntilanak swoop reports HORIZONTAL");
+
+        for (int i = 0; i < 250; i++) {
+            pocong.update(0.016f, dummy);
+            Rectangle pb = pocong.getBounds();
+            assertTrue(pb.y >= GameConfig.GROUND_ZONE.y - 0.01f
+                    && pb.y + pb.height <= GameConfig.GROUND_ZONE.y + GameConfig.GROUND_ZONE.height + 0.01f,
+                    "Hopping Pocong must stay strictly inside GROUND_ZONE");
+
+            kunti.update(0.016f, dummy);
+            Rectangle kb = kunti.getBounds();
+            assertTrue(kb.y >= GameConfig.AIR_ZONE.y - 0.01f
+                    && kb.y + kb.height <= GameConfig.AIR_ZONE.y + GameConfig.AIR_ZONE.height + 0.01f,
+                    "Swooping Kuntilanak must stay strictly inside AIR_ZONE");
+        }
+
+        // 2. Verify Buto Ijo interruptible charge stagger in Phase 2
+        GameEventBus bus = GameEventBus.getInstance();
+        bus.clearObservers();
+        final int[] staggers = { 0 };
+        bus.subscribe(new GameObserver() {
+            @Override
+            public void onGameEvent(GameEvent event, Object payload) {
+                if (event == GameEvent.BOSS_STAGGERED) {
+                    staggers[0]++;
+                }
+            }
+        });
+        // Push boss into Phase 2 (50 damage -> 100 HP, 8.5s timer)
+        for (int i = 0; i < 25; i++) {
+            boss.takeShot(2);
+        }
+        assertEquals(2, boss.getCurrentPhase(), "Boss enters Phase 2");
+        assertTrue(!boss.isChargingStrike(), "Boss not charging immediately at 8.5s");
+        // Advance to 1.5s left (inside 2.2s stagger window)
+        boss.update(7.0f, dummy);
+        assertTrue(boss.isChargingStrike(), "Boss must be charging strike at 1.5s remaining");
+        float timerBeforeStagger = boss.getCurrentHitTimer();
+        for (int i = 0; i < GameConfig.BOSS_STAGGER_HITS_REQUIRED; i++) {
+            boss.takeShot(1);
+        }
+        assertEquals(1, staggers[0], "5 rapid hits during charge must fire BOSS_STAGGERED");
+        assertTrue(boss.getCurrentHitTimer() > timerBeforeStagger + 2.5f,
+                "Stagger must push back boss hit timer by +3.0s");
+
+        // 3. Verify TacticalPickupFactory & Player.heal
+        Player injured = new Player();
+        injured.takeDamage(40);
+        assertEquals(60, injured.getCurrentHp(), "Player HP after 40 damage");
+        TacticalPickupFactory relicFactory = new TacticalPickupFactory(new Random(99));
+        TacticalPickup talisman = relicFactory.createPickupAt(TacticalPickup.Kind.HOLY_TALISMAN, 500f, 400f, null);
+        assertTrue(talisman.containsPoint(500f, talisman.getRenderCenterY()), "Talisman hitbox detects direct shot");
+        assertTrue(talisman.collect(), "Talisman collects once");
+        assertTrue(!talisman.collect(), "Talisman cannot be collected twice");
+        assertEquals(25, injured.heal(GameConfig.HOLY_TALISMAN_HEAL), "Holy Talisman restores 25 HP");
+        assertEquals(85, injured.getCurrentHp(), "Player HP should be 85 after heal");
+        assertEquals(15, injured.heal(25), "Heal clamps cleanly at maxHp (100)");
+
+        // 4. Verify SaveManager Stage Unlock preservation, Audio settings, and Top-5 Leaderboard
+        SaveManager sm = SaveManager.getInstance();
+        sm.setStorage(new InMemorySaveStorage());
+        sm.saveStage(4);
+        assertEquals(4, sm.getHighestStageUnlocked(), "Highest unlocked stage reaches 4");
+        sm.overwriteNewGame();
+        assertEquals(1, sm.loadLastStage(), "New Game resets continue stage to 1");
+        assertEquals(4, sm.getHighestStageUnlocked(), "New Game preserves Stage Select unlocks");
+
+        sm.setAudioMuted(true);
+        sm.setSfxVolume(0.75f);
+        sm.setBgmVolume(0.50f);
+        sm.setPlayerName("Affan_99!");
+        assertTrue(sm.isAudioMuted(), "Muted state persists");
+        assertFloatEquals(0.75f, sm.getSfxVolume(), 0.001f, "SFX volume persists");
+        assertFloatEquals(0.50f, sm.getBgmVolume(), 0.001f, "BGM volume persists");
+        assertEquals("Affan_99", sm.getPlayerName(), "Player name sanitized cleanly");
+
+        sm.recordLeaderboardScore("A", 1200, 2, 65.0f, 6);
+        sm.recordLeaderboardScore("B", 4800, 4, 88.5f, 22);
+        sm.recordLeaderboardScore("C", 3100, 3, 72.0f, 14);
+        sm.recordLeaderboardScore("D", 900, 1, 55.0f, 4);
+        sm.recordLeaderboardScore("E", 5200, 4, 91.0f, 25);
+        sm.recordLeaderboardScore("F", 2400, 3, 70.0f, 10);
+        List<SaveManager.LeaderboardEntry> top = sm.getLeaderboard();
+        assertEquals(5, top.size(), "Leaderboard caps at Top 5");
+        assertEquals("E", top.get(0).getPlayerName(), "Rank #1 must be highest score (5200)");
+        assertEquals(5200, top.get(0).getScore(), "Rank #1 score");
+        assertEquals("B", top.get(1).getPlayerName(), "Rank #2 must be 4800");
+        assertEquals(1200, top.get(4).getScore(), "Rank #5 must drop 900 entry");
+
+        bus.clearObservers();
+        System.out.println("[PASS] 10. New strategies, Boss stagger, Tactical pickups, Stage Select & Leaderboard verified.");
     }
 
     private static int countType(List<EnemyType> list, EnemyType target) {

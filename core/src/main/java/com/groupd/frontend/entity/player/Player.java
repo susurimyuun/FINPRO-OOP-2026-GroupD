@@ -90,6 +90,19 @@ public class Player {
         }
     }
 
+    /**
+     * Restores up to {@code amount} HP without exceeding maxHp.
+     * @return actual HP healed.
+     */
+    public int heal(int amount) {
+        if (amount <= 0 || isDead()) {
+            return 0;
+        }
+        int before = currentHp;
+        currentHp = Math.min(maxHp, currentHp + amount);
+        return currentHp - before;
+    }
+
     public boolean isDead() {
         return currentHp <= 0;
     }

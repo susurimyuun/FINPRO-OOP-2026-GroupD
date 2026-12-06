@@ -1,17 +1,18 @@
 package com.groupd.frontend.observer;
 
-import java.util.ArrayList;
-import java.util.List;
+import com.badlogic.gdx.utils.SnapshotArray;
 
 /**
  * Singleton Observer Subject (Event Bus) decoupling gameplay entities from UI and screens.
+ * Backed by LibGDX SnapshotArray for zero-allocation dispatch that remains safe when
+ * listeners subscribe or unsubscribe mid-event.
  */
 public class GameEventBus {
     private static GameEventBus instance;
-    private final List<GameObserver> observers;
+    private final SnapshotArray<GameObserver> observers;
 
     private GameEventBus() {
-        this.observers = new ArrayList<GameObserver>();
+        this.observers = new SnapshotArray<GameObserver>(GameObserver.class);
     }
 
     public static synchronized GameEventBus getInstance() {
@@ -22,13 +23,15 @@ public class GameEventBus {
     }
 
     public void subscribe(GameObserver observer) {
-        if (observer != null && !observers.contains(observer)) {
+        if (observer != null && !observers.contains(observer, true)) {
             observers.add(observer);
         }
     }
 
     public void unsubscribe(GameObserver observer) {
-        observers.remove(observer);
+        if (observer != null) {
+            observers.removeValue(observer, true);
+        }
     }
 
     public void clearObservers() {
@@ -40,10 +43,16 @@ public class GameEventBus {
     }
 
     public void publish(GameEvent event, Object payload) {
-        // Iterate over a snapshot to avoid ConcurrentModificationException when listeners change screens
-        List<GameObserver> snapshot = new ArrayList<GameObserver>(observers);
-        for (GameObserver observer : snapshot) {
-            observer.onGameEvent(event, payload);
+        if (event == null) {
+            return;
+        }
+        GameObserver[] snapshot = observers.begin();
+        try {
+            for (int i = 0, n = observers.size; i < n; i++) {
+                snapshot[i].onGameEvent(event, payload);
+            }
+        } finally {
+            observers.end();
         }
     }
 }

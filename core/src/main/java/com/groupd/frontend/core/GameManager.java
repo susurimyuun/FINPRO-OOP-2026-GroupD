@@ -3,7 +3,9 @@ package com.groupd.frontend.core;
 import com.groupd.frontend.config.GameConfig;
 
 /**
- * Singleton holding active run session state (current stage, score, shots fired/hit).
+ * Singleton holding active run session state (current stage, score, shots
+ * fired/hit)
+ * and Memento snapshots for clean stage restarts.
  */
 public class GameManager {
     private static GameManager instance;
@@ -13,6 +15,8 @@ public class GameManager {
     private int shotsFired;
     private int shotsHit;
     private int totalKills;
+    private int bestCombo;
+    private StageSnapshot stageEntrySnapshot;
 
     private GameManager() {
         resetSession(GameConfig.MIN_STAGE);
@@ -31,6 +35,33 @@ public class GameManager {
         this.shotsFired = 0;
         this.shotsHit = 0;
         this.totalKills = 0;
+        this.bestCombo = 0;
+        this.stageEntrySnapshot = null;
+    }
+
+    /**
+     * Captures a Memento of the current run statistics when entering a stage.
+     */
+    public void captureStageSnapshot() {
+        this.stageEntrySnapshot = new StageSnapshot(score, shotsFired, shotsHit, totalKills);
+    }
+
+    /**
+     * Restores the Memento captured at stage entry so restarting a failed stage
+     * cannot be exploited to farm infinite score or kills.
+     */
+    public void restoreStageSnapshot() {
+        if (stageEntrySnapshot == null) {
+            return;
+        }
+        this.score = stageEntrySnapshot.getScore();
+        this.shotsFired = stageEntrySnapshot.getShotsFired();
+        this.shotsHit = stageEntrySnapshot.getShotsHit();
+        this.totalKills = stageEntrySnapshot.getTotalKills();
+    }
+
+    public StageSnapshot getStageEntrySnapshot() {
+        return stageEntrySnapshot;
     }
 
     public int getCurrentStage() {
@@ -48,8 +79,15 @@ public class GameManager {
     public void addScore(int points) {
         if (points > 0) {
             this.score += points;
-            SaveManager.getInstance().updateBestScore(this.score);
         }
+    }
+
+    /**
+     * Persists the current score if it beats the stored high score.
+     * Invoked at stage/run boundaries to avoid synchronous disk flushes mid-combat.
+     */
+    public void commitBestScore() {
+        SaveManager.getInstance().updateBestScore(this.score);
     }
 
     public void recordShotFired() {
@@ -62,6 +100,16 @@ public class GameManager {
 
     public void recordKill() {
         this.totalKills++;
+    }
+
+    public void recordBestCombo(int streak) {
+        if (streak > this.bestCombo) {
+            this.bestCombo = streak;
+        }
+    }
+
+    public int getBestCombo() {
+        return bestCombo;
     }
 
     public int getShotsFired() {

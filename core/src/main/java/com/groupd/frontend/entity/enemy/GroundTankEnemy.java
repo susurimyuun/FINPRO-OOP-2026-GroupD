@@ -8,7 +8,7 @@ import com.groupd.frontend.entity.enemy.movement.HorizontalMovementStrategy;
  * Ground Tank Enemy (Genderuwo):
  * - Zone: Ground only
  * - HP: 6 shots
- * - Hit Timer: 5.0 seconds
+ * - Hit Timer: 4.2 seconds
  * - Pattern: Strictly Horizontal (Left & Right only)
  * - Speed: Slow speed (0.3x of Ground Normal Enemy)
  */

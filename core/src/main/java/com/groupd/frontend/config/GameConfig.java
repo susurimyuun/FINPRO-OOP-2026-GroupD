@@ -3,7 +3,7 @@ package com.groupd.frontend.config;
 import com.badlogic.gdx.math.Rectangle;
 
 /**
- * Central configuration constants for KLIWAN.
+ * Central configuration constants for KLIWON.
  * Defines virtual resolution, Air/Ground zone boundaries, player/weapon stats,
  * enemy behavior constants, and stage parameters.
  */
@@ -37,6 +37,19 @@ public final class GameConfig {
     public static final int SPECIAL_WEAPON_SHOT_DAMAGE = 2;        // 2 damage per shot
     public static final float SPECIAL_WEAPON_RELOAD_COOLDOWN = 0.5f;
     public static final float SPECIAL_WEAPON_DURATION = 5.0f;      // Active for 5 seconds then reverts
+
+    // Tactical Shootable Pickups (Holy Talisman heal & Spirit Bell time-slow)
+    public static final float TACTICAL_DROP_CHANCE = 0.08f;
+    public static final float TACTICAL_DROP_LIFETIME = 7.0f;
+    public static final float TACTICAL_DROP_SIZE = 58f;
+    public static final int HOLY_TALISMAN_HEAL = 25;
+    public static final float SPIRIT_BELL_DURATION = 4.5f;
+    public static final float SPIRIT_BELL_TIME_SCALE = 0.45f;
+
+    // Stage Clear Bonuses
+    public static final int NO_DAMAGE_STAGE_BONUS = 300;
+    public static final int HIGH_ACCURACY_STAGE_BONUS = 200;
+    public static final float HIGH_ACCURACY_THRESHOLD = 70.0f;
 
     // Enemy Base Speeds (pixels per second)
     public static final float BASE_AIR_SPEED = 240f;
@@ -99,12 +112,16 @@ public final class GameConfig {
     public static final float BOSS_WIDTH = 136f;
     public static final float BOSS_HEIGHT = 154f;
     public static final int BOSS_DROP_HP_STEP = 25; // Spawns shootable 2x weapon drop every 25 dmg
+    public static final float BOSS_STAGGER_WINDOW = 2.2f; // Interruptible charge window in Phases 2 & 3
+    public static final int BOSS_STAGGER_HITS_REQUIRED = 5;
+    public static final float BOSS_STAGGER_PUSHBACK = 3.0f;
+    public static final int BOSS_STAGGER_BONUS_SCORE = 250;
 
     // Stage Configuration
     public static final int MIN_STAGE = 1;
     public static final int MAX_STAGE = 4;
 
     // Spring Boot Backend default URL (configurable via system property
-    // -Dkliwan.backend.url=...)
+    // -Dkliwon.backend.url=...)
     public static final String DEFAULT_BACKEND_URL = "http://localhost:8080";
 }

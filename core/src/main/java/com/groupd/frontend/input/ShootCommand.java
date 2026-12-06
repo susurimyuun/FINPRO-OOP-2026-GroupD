@@ -15,14 +15,24 @@ public class ShootCommand implements InputCommand {
 
     private final Player player;
     private final ShotResolver resolver;
-    private final float worldX;
-    private final float worldY;
+    private float worldX;
+    private float worldY;
+
+    public ShootCommand(Player player, ShotResolver resolver) {
+        this(player, resolver, 0f, 0f);
+    }
 
     public ShootCommand(Player player, ShotResolver resolver, float worldX, float worldY) {
         this.player = player;
         this.resolver = resolver;
         this.worldX = worldX;
         this.worldY = worldY;
+    }
+
+    public boolean executeAt(float x, float y) {
+        this.worldX = x;
+        this.worldY = y;
+        return execute();
     }
 
     @Override
